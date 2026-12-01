@@ -1,0 +1,21 @@
+{
+  "name": "fitness-manager-native-prototype",
+  "version": "0.30.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "setup": "expo install expo-router react-native-safe-area-context react-native-screens expo-linking expo-constants expo-status-bar expo-symbols expo-glass-effect expo-haptics expo-sqlite @expo/ui && expo install --fix",
+    "start": "expo start --go",
+    "test": "node --test test/*.test.mjs",
+    "check:deps": "expo install --check",
+    "bundle:ios": "expo export --platform ios --output-dir dist-ios"
+  },
+  "dependencies": {
+    "expo": "~58.0.0",
+    "react": "19.3.0",
+    "react-native": "0.88.0"
+  }
+}

@@ -1,0 +1,29 @@
+name: Fitness Manager native prototype
+on:
+  pull_request:
+    paths:
+      - 'native/**'
+      - '.github/workflows/native-expo.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm test
+      - run: npm install --no-audit --no-fund
+      - run: npm run setup
+      - run: npm run check:deps
+      - run: npm run bundle:ios
