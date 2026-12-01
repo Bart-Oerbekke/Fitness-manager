@@ -47,5 +47,10 @@
         }
       ]
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "feature/native-expo-030": false
+    }
+  }
 }

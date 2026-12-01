@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "Fitness Manager Native",
+    "slug": "fitness-manager-native-030",
+    "version": "0.30.0",
+    "scheme": "fitnessmanagernative030",
+    "platforms": [
+      "ios"
+    ],
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-router"
+    ],
+    "ios": {
+      "bundleIdentifier": "com.fitnessmanager.nativeprototype",
+      "supportsTablet": false
+    },
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
