@@ -81,3 +81,6 @@ Losse read-only module op bestaande ID's; geen schemawijziging. PNG-afbeeldingen
 
 ## Exercise Library 0.13 vervolg
 Additieve detaildataset, 118 bestaande ID's ongewijzigd. Nieuwe illustraties in bestaande offline manifest en build. Geen extra afhankelijkheden of diensten; bestaande videolinks behouden. Algemene bronregisters gelabeld, volledige individuele externe inhoudsvalidatie en fysieke iPhone-review nog open.
+
+## Lokale coachproef 0.20.0-dev.1
+Pure footballCoachWeek in core.mjs leest bestaande events/history/recovery; geen mutaties, afhankelijkheden, backend, tokens of opslagmigratie. Datumgebaseerde voorzichtige heuristiek, geen AI-model. Bestaande builder verwerkt expliciet bevestigd concept. Dezelfde opslag- en back-upcontracten blijven gelden; service worker shell v31. CI domein- en browsertests. Geen modelintegratie tot een geautoriseerde kosteloze authenticatieroute is bevestigd.

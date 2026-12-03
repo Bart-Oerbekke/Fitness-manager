@@ -85,3 +85,54 @@ export function removeWorkout(state,id){if(workoutDeletion(state,id).blocked)ret
 export function deleteHistory(state,id,alsoPlan=false){const h=state.history.find(x=>x.id===id);if(!h)return false;if(alsoPlan&&h.eventId&&state.active?.eventId===h.eventId)return false;state.history=state.history.filter(x=>x.id!==id);if(alsoPlan&&h.eventId){state.events=state.events.filter(e=>e.id!==h.eventId);for(const x of state.history)if(x.eventId===h.eventId)x.eventId=null}return true}
 export function validateHistoryDraft(x){if(!x||typeof x.name!=="string"||!x.name.trim()||x.name.length>100||!validDate(x.date)||!Number.isInteger(x.minutes)||x.minutes<1||x.minutes>1440||x.rpe!=null&&!validRpe(x.rpe)||!["fitness","football","match","other"].includes(x.type))return false;if(x.type!=="fitness")return true;if(!Array.isArray(x.exercises)||!x.exercises.length||!x.exercises.some(e=>!e.skipped&&e.logs.some(s=>s.done)))return false;return x.exercises.every(e=>Array.isArray(e.logs)&&e.logs.length>=1&&e.logs.length<=40&&e.logs.filter(s=>s.warmup).length<=10&&e.logs.filter(s=>!s.warmup).length<=30&&(!e.skipped||!e.logs.some(s=>s.done))&&e.logs.every(s=>!s.done||validReps(s.reps)&&(e.bodyweight||validKg(s.kg))))}
 export function historyBlock(list,index,join){const e=list[index],n=list[index+1];if(!e)return false;if(!join){unlinkPair(list,e.pairId);return true}if(!n||e.skipped||n.skipped)return false;const members=[...new Set([e,n,...circuitMembers(list,e),...circuitMembers(list,n)])];const indices=members.map(m=>list.indexOf(m)).sort((a,b)=>a-b);if(members.length>6||indices.at(-1)-indices[0]!==members.length-1)return false;const pair=list[indices[0]].id;for(const m of members)m.pairId=pair;return true}
+
+
+/** Conservative local coach policy. Suggestions only: never mutates calendar or history.
+ * Calendar dates, not exact kickoff times, are used; future readiness is unknown.
+ * These are provisional guardrails, not a medical assessment or an AI model.
+ */
+export function footballCoachWeek(state,today){
+  if(!validDate(today))throw new Error("Ongeldige coachdatum");
+  const history=state.history||[], events=visibleEvents(state,today),
+    completed=new Set(history.map(h=>h.eventId).filter(Boolean)),
+    planned=events.filter(e=>!completed.has(e.id)&&e.date>=today),
+    football=e=>e.type==="football"||e.type==="match",
+    scheduled=planned.some(e=>football(e)&&e.date<=dateAdd(today,7)),
+    recovery=(state.recovery||[]).find(r=>r.date===today),
+    recent=history.filter(h=>h.date>=dateAdd(today,-7)&&h.date<=today),
+    actualMinutes=recent.reduce((n,h)=>n+(Number(h.minutes)||0),0),
+    workSets=recent.filter(h=>h.type==="fitness").reduce((n,h)=>n+(h.exercises||[]).reduce((m,e)=>m+(e.skipped?0:(e.logs||[]).filter(s=>s.done&&!s.warmup).length),0),0);
+  let suggestions=0,lastSuggestion="";
+  const days=Array.from({length:7},(_,i)=>{
+    const date=dateAdd(today,i),fixed=planned.filter(e=>e.date===date&&football(e)),
+      fitness=planned.filter(e=>e.date===date&&e.type==="fitness"),
+      other=planned.some(e=>e.date===date&&e.type==="other"),
+      actual=history.filter(h=>h.date===date),
+      nearMatch=planned.some(e=>e.type==="match"&&e.date>=dateAdd(date,-1)&&e.date<=dateAdd(date,2))||
+        history.some(h=>h.type==="match"&&h.date>=dateAdd(date,-1)&&h.date<=date),
+      adjacentFitness=planned.some(e=>e.type==="fitness"&&e.date===dateAdd(date,-1))||
+        history.some(h=>h.type==="fitness"&&h.date>=dateAdd(date,-1)&&h.date<=date),
+      hardRecent=history.some(h=>h.date>=dateAdd(date,-1)&&h.date<=date&&validRpe(h.rpe)&&Number(h.rpe)>=8),
+      nextTeam=planned.some(e=>e.type==="football"&&e.date===dateAdd(date,1)),
+      base={date,fixed:fixed.map(e=>({id:e.id,type:e.type,name:e.name})),fitness:fitness.length};
+    const result=(level,reason)=>({...base,level,reason});
+    if(fixed.length)return result("fixed",fitness.length?"Voetbal heeft voorrang. Verminder of verplaats de aanvullende fitness.":"Voetbal heeft voorrang. Geen extra intensieve krachtprikkel.");
+    if(nearMatch)return result("rest",fitness.length?"Wedstrijd dichtbij: beoordeel of je fitness beter kunt overslaan of verlichten.":"Wedstrijd dichtbij: herstel of lichte activatie; geen zware kracht of plyometrics.");
+    if((i===0&&state.active)||actual.length||adjacentFitness||hardRecent||other||nextTeam)return result("rest","Bescherm herstel en de eerstvolgende sportactiviteit. Geen extra intensieve sessie.");
+    if(i===0&&(!validRecovery(recovery)||recovery.sleep<4||recovery.energy<4||recovery.soreness>2))
+      return result("rest",validRecovery(recovery)?"Herstel is nog onvoldoende voor een extra intensieve prikkel.":"Vul eerst je herstel in. Zonder actuele belastbaarheid geen intensiteitsverhoging.");
+    if(fitness.length)return result("review","Fitness is al gepland. Beoordeel de bestaande sessie; voeg geen dubbele training toe.");
+    if(!scheduled)return result("unknown","Controleer eerst of je voetbalagenda volledig is. Een lege agenda betekent niet automatisch vrije trainingsruimte.");
+    if(suggestions>=2||lastSuggestion&&date<=dateAdd(lastSuggestion,1))return result("rest","Houd voldoende ruimte tussen aanvullende krachtsessies.");
+    suggestions++;lastSuggestion=date;
+    return result(i===0?"ready":"candidate",i===0?"Een korte, gecontroleerde kracht- en plyometriesessie is mogelijk als je pijnvrij bent.":"Mogelijke krachttraining. Beoordeel op de dag zelf opnieuw je herstel en voetbalagenda.");
+  });
+  return {days,actualMinutes,workSets};
+}
+
+export const footballCoachExercises=Object.freeze([
+  Object.freeze({name:"Squat Jump",sets:2,reps:"3",rest:120,ea:false}),
+  Object.freeze({name:"Goblet Squat - Dumbbell",sets:2,reps:"6",rest:120,ea:false}),
+  Object.freeze({name:"Romanian Deadlift - Dumbbell",sets:2,reps:"6",rest:120,ea:false}),
+  Object.freeze({name:"Calf Raise",sets:2,reps:"8",rest:90,ea:false})
+]);

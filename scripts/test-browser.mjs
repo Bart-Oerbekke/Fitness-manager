@@ -47,6 +47,10 @@ try{
  }
  await reloadOffline('offline app reopened');
  await reviewLayout('Vandaag','.today-shell');
+ assert.ok(await evaluate("document.querySelector('.coach-tile').textContent.includes('Personal Trainer')"));
+ assert.equal(await evaluate("document.querySelectorAll('.coach-day').length"),7);
+ assert.equal(await evaluate("document.querySelectorAll('[data-action=coach-draft]').length"),0);
+ console.log('PASS_FOOTBALL_COACH_EMPTY_OFFLINE');
  assert.equal(await evaluate("document.querySelectorAll('.cal-grid,.cal-week-list,.cal-shell').length"),0);
  assert.deepEqual(await evaluate("[...document.querySelectorAll('#nav button')].map(b=>b.dataset.page)"),['today','agenda','schemas','progress','settings']);
  for(const width of [320,375,390,430]){
@@ -161,14 +165,14 @@ try{
  assert.ok(await evaluate("!!document.querySelector('.cal-shell')"));
  console.log('PASS_AGENDA_ROUTES');
  await click('#nav [data-page="settings"]');
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.19.1');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.1');
  await click('[data-action="update-check"]');
  assert.ok(await evaluate("document.querySelector('#update-message').textContent.includes('Geen internet')"));
  await cdp('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
  // Change served files in this disposable CI checkout only; restore in finally.
  originalApp=await readFile('src/app.mjs','utf8');originalSW=await readFile('sw.js','utf8');
- await writeFile('src/app.mjs',originalApp.replace('const APP_VERSION="0.19.1"','const APP_VERSION="0.19.2-test"'));
- await writeFile('sw.js',originalSW.replace('fitness-manager-shell-v30','fitness-manager-shell-v30-ci-update'));
+ await writeFile('src/app.mjs',originalApp.replace('const APP_VERSION="0.20.0-dev.1"','const APP_VERSION="0.20.0-dev.2-test"'));
+ await writeFile('sw.js',originalSW.replace('fitness-manager-shell-v31','fitness-manager-shell-v31-ci-update'));
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-check]:not([disabled])')"),'update check ready');
  await click('[data-action="update-check"]');
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-apply]:not([disabled])')"),'new worker waiting');
@@ -353,7 +357,7 @@ try{
  await click('#nav [data-page="agenda"]');
  assert.ok(await evaluate("document.querySelector('.cal-day-agenda').textContent.includes('Offline test')"));
  await click('#nav [data-page="settings"]');
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.19.2-test');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.2-test');
  console.log('PASS_APP_UPDATE');
  // Management UI: exercise the archive, resume and history flows before final backup restore.
  await click('#nav [data-page="schemas"]');

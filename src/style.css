@@ -574,3 +574,13 @@ html:has(#app .screen-header [data-action="back"]){overscroll-behavior-x:none}
 .timeline-paused .timeline-open{border-left-color:#657182}
 .timeline-menu{min-width:44px;min-height:44px;padding:0;background:transparent;border:0;color:#b3bdca}
 .timeline-menu .ui-icon{width:20px;height:20px}
+
+
+/* 0.20 development: coach card, no change to global layout or storage. */
+.coach-tile p{margin:0;line-height:1.45;font-size:14px}
+.coach-tile summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--orange)}
+.coach-week{display:grid;gap:8px}
+.coach-day{display:grid;grid-template-columns:68px minmax(0,1fr);gap:8px;padding:8px 0;border-top:1px solid #353f4b}
+.coach-day strong,.coach-day small{display:block;overflow-wrap:anywhere}
+.coach-day strong{font-size:13px;margin-bottom:3px}
+@media(prefers-reduced-motion:no-preference){button:not(:disabled){transition:background-color .14s ease,border-color .14s ease,filter .10s ease}button:not(:disabled):active{filter:brightness(.87)}}

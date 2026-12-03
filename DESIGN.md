@@ -151,3 +151,6 @@ Progressie: grafieken centraal, vlakke secties en compacte records-/sessielijste
 
 ## UX 0.19.1
 Programmadetail: compacte kop zonder statuskaart, menu naast titel, workoutrij direct openen met onafhankelijk optiemenu. Weekknoppen tot zes weken; langere programma's directe select met pijlen. Horizontale swipe op planning, rand-terug behoudt prioriteit. Lokale weekupdate, tijdlijn met datumkolom, status, compacte activiteit en verplaatsactie achter menu. Bestaande data en routes behouden.
+
+## Coachproef 0.20.0-dev.1
+Rustige kaart onder herstel op Vandaag, weekadvies uitklapbaar; bestaande agenda en builder hergebruiken. Advies en echte registratie gescheiden. Geen extra tab, geen nieuwe permanente actie tijdens trainen. Fades 180/220 ms en subtiele klikfeedback; reduced motion respecteren.
