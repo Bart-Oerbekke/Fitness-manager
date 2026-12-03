@@ -157,3 +157,6 @@ Rustige kaart onder herstel op Vandaag, weekadvies uitklapbaar; bestaande agenda
 
 ## Coach 0.20.0-dev.2
 Coachshortcut direct na volgende activiteit, eigen terugroute naar Vandaag, donkere hero met advies en sportbelasting, afzonderlijke AI-handoff en weekplanning, geen zesde tab. Gegevenspreview vóór kopie, duidelijke tekst bij ontbrekende directe verbinding. Subtiele fades en sheet/pagina-animaties, reduced motion behouden.
+
+## Coach 0.20.0-dev.3
+Desktop toont verbinding, model, vraag, expliciete contextbevestiging, status en review. Web behoudt handoff; duidelijke scheiding tussen de twee omgevingen.

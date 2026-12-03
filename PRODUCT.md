@@ -114,3 +114,6 @@ Wedstrijden en reguliere voetbaltrainingen zijn vaste prioriteiten; aanvullende 
 
 ## Coach 0.20.0-dev.2
 Eigen coachscherm; gebruiker kan met bestaande ChatGPT Plus buiten de app AI-advies genereren via gecontroleerde handoff en terugbrengen. Geen directe modelkoppeling claimen. Wedstrijd/voetbal/actueel herstel blijven harde lokale grenzen. Geen automatisch opslaan of plannen.
+
+## Coach 0.20.0-dev.3
+Persoonlijke desktopproef met echte ChatGPT-planinference na eigen toestemming, geen copy/paste op desktop. iPhone blijft vooralsnog lokaal/handoff; geen automatische gegevenssynchronisatie.

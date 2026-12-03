@@ -87,3 +87,6 @@ Pure footballCoachWeek in core.mjs leest bestaande events/history/recovery; geen
 
 ## Coach 0.20.0-dev.2
 footballCoachPrompt selecteert begrensde lokale data zonder record-ID's of notities, geen netwerkverzoek. Gebruiker kopieert expliciet naar ChatGPT; parseFootballCoachReply valideert strikt JSON, bekende oefeningen, lage maxima en actuele readiness. Onbetrouwbare AI-output wordt geescaped; concept gebruikt bestaande builder. Geen tokens, API, backend, opslagmigratie of kosten. Service worker v32. Directe gehoste Sign in with ChatGPT vereist ondersteunde clientregistratie; nog niet aangesloten.
+
+## Coach 0.20.0-dev.3
+Afzonderlijke desktop-wrapper, officiële gepinde DevKit lokaal installeren, OS-versleuteling verplicht, sandbox/context-isolatie en vaste IPC. Geen token in browser, geen externe API-route in Vercel. Geen netwerkluisteraar behalve SDK-loopback OAuth. Eigen IndexedDB, geen migratie. Zie desktop/README.md. Mocktests valideren adapter, geen bewijs van echte login of Electron-smoke. Toekomstig iPhone-pad vereist apart ontwerp.

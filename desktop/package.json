@@ -1,0 +1,7 @@
+{
+  "name": "fitness-manager-desktop",
+  "version": "0.20.0-dev.3",
+  "private": true,
+  "type": "module",
+  "main": "main.mjs"
+}

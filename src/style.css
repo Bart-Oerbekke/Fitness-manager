@@ -597,3 +597,5 @@ html:has(#app .screen-header [data-action="back"]){overscroll-behavior-x:none}
 .coach-tile .outline{min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px}
 .coach-tile .outline svg{width:17px}
 @media(prefers-reduced-motion:no-preference){dialog#dialog[open]{animation-duration:.20s}.workout-page.page-forward,.workout-page.page-backward{animation-duration:.26s}}
+
+.coach-chat select{width:100%;min-height:44px}.coach-chat .coach-advice{border-left:2px solid var(--orange);padding-left:12px}
