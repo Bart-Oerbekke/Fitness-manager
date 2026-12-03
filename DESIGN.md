@@ -154,3 +154,6 @@ Programmadetail: compacte kop zonder statuskaart, menu naast titel, workoutrij d
 
 ## Coachproef 0.20.0-dev.1
 Rustige kaart onder herstel op Vandaag, weekadvies uitklapbaar; bestaande agenda en builder hergebruiken. Advies en echte registratie gescheiden. Geen extra tab, geen nieuwe permanente actie tijdens trainen. Fades 180/220 ms en subtiele klikfeedback; reduced motion respecteren.
+
+## Coach 0.20.0-dev.2
+Coachshortcut direct na volgende activiteit, eigen terugroute naar Vandaag, donkere hero met advies en sportbelasting, afzonderlijke AI-handoff en weekplanning, geen zesde tab. Gegevenspreview vóór kopie, duidelijke tekst bij ontbrekende directe verbinding. Subtiele fades en sheet/pagina-animaties, reduced motion behouden.

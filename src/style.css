@@ -584,3 +584,16 @@ html:has(#app .screen-header [data-action="back"]){overscroll-behavior-x:none}
 .coach-day strong,.coach-day small{display:block;overflow-wrap:anywhere}
 .coach-day strong{font-size:13px;margin-bottom:3px}
 @media(prefers-reduced-motion:no-preference){button:not(:disabled){transition:background-color .14s ease,border-color .14s ease,filter .10s ease}button:not(:disabled):active{filter:brightness(.87)}}
+
+/* Coach: separate mobile view, readable hierarchy and explicit handoff. */
+.coach-screen{gap:12px;padding-bottom:12px}.coach-screen h2{font-size:18px;margin:0 0 4px;line-height:1.3}
+.coach-hero{background:linear-gradient(145deg,#27323f,#171e26);border:1px solid #394550;border-radius:var(--fm-radius);padding:16px;display:grid;gap:10px}
+.coach-hero>small{font-size:11px;letter-spacing:.06em;color:#ffad59}.coach-hero h2{font-size:23px}
+.coach-screen p{margin:0;line-height:1.55}.coach-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.coach-metrics>div{background:#121920;border-radius:8px;padding:10px}.coach-metrics strong{display:block;font-size:23px}.coach-metrics small{display:block}
+.coach-chat,.coach-plan{display:grid;gap:10px}.coach-chat textarea{min-width:0;width:100%;resize:vertical}
+.coach-external{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;color:var(--orange);text-decoration:none}
+.coach-external svg{width:16px}.coach-advice{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.coach-tile .outline{min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px}
+.coach-tile .outline svg{width:17px}
+@media(prefers-reduced-motion:no-preference){dialog#dialog[open]{animation-duration:.20s}.workout-page.page-forward,.workout-page.page-backward{animation-duration:.26s}}

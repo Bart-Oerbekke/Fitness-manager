@@ -111,3 +111,6 @@ P-63 (0.13): alle 118 standaard-ID's krijgen Nederlandse uitleg, primaire/secund
 
 ## Persoonlijke voetbalcoach (ontwikkelproef 0.20.0-dev.1)
 Wedstrijden en reguliere voetbaltrainingen zijn vaste prioriteiten; aanvullende kracht en plyometrie flexibel. Een afgelasting kan ruimte opleveren, niet automatisch hogere belasting. Feitelijke logdata, herstel en kalender bepalen voorlopig lokaal advies. Gebruiker beoordeelt en bewaart een workoutvoorstel zelf. AI-modelintegratie alleen via geverifieerde kosteloze route; geen betaalde API-fallback.
+
+## Coach 0.20.0-dev.2
+Eigen coachscherm; gebruiker kan met bestaande ChatGPT Plus buiten de app AI-advies genereren via gecontroleerde handoff en terugbrengen. Geen directe modelkoppeling claimen. Wedstrijd/voetbal/actueel herstel blijven harde lokale grenzen. Geen automatisch opslaan of plannen.
