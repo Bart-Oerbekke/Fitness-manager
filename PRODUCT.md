@@ -117,3 +117,6 @@ Eigen coachscherm; gebruiker kan met bestaande ChatGPT Plus buiten de app AI-adv
 
 ## Coach 0.20.0-dev.3
 Persoonlijke desktopproef met echte ChatGPT-planinference na eigen toestemming, geen copy/paste op desktop. iPhone blijft vooralsnog lokaal/handoff; geen automatische gegevenssynchronisatie.
+
+## VM coach stage
+Personal self-hosted Google Cloud/Tailscale runtime using existing Plus plan. First local consent, protected transfer, explicit data sharing; mobile coach remains open until live tests pass. No automatic workout changes or paid AI fallback.

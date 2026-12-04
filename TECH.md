@@ -90,3 +90,6 @@ footballCoachPrompt selecteert begrensde lokale data zonder record-ID's of notit
 
 ## Coach 0.20.0-dev.3
 Afzonderlijke desktop-wrapper, officiële gepinde DevKit lokaal installeren, OS-versleuteling verplicht, sandbox/context-isolatie en vaste IPC. Geen token in browser, geen externe API-route in Vercel. Geen netwerkluisteraar behalve SDK-loopback OAuth. Eigen IndexedDB, geen migratie. Zie desktop/README.md. Mocktests valideren adapter, geen bewijs van echte login of Electron-smoke. Toekomstig iPhone-pad vereist apart ontwerp.
+
+## VM credential transfer (dev.3 tooling)
+vm/README.md documents staged secure transfer per official SIWC VM guide. Pinned internal ConnectionStore; Windows DPAPI staging, encrypted recipient-specific transport, systemd-creds --user host encryption, unique VM host ID, no plaintext credential export; no overwrite, no remote web listener. Synthetic test only; verify real OS and sign-in before use. App build asset allowlist unchanged.

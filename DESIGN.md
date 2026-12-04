@@ -160,3 +160,6 @@ Coachshortcut direct na volgende activiteit, eigen terugroute naar Vandaag, donk
 
 ## Coach 0.20.0-dev.3
 Desktop toont verbinding, model, vraag, expliciete contextbevestiging, status en review. Web behoudt handoff; duidelijke scheiding tussen de twee omgevingen.
+
+## VM setup stage
+One-time Windows transfer uses native file and confirmation dialogs, compares VM fingerprint and selected account. Mobile UI unchanged until protected runtime is verified.

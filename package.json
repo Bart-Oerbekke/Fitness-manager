@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "check": "node --check src/app.mjs && node --check src/core.mjs && node --check src/library.mjs && node --check sw.js && node --check scripts/build.mjs && node --check src/storage.mjs && node --check scripts/test-browser.mjs && node --check src/exercise-details.mjs && node --check desktop/main.mjs && node --check desktop/preload.cjs && node --check desktop/coach-service.mjs && node --check desktop/start.mjs",
+    "check": "node --check src/app.mjs && node --check src/core.mjs && node --check src/library.mjs && node --check sw.js && node --check scripts/build.mjs && node --check src/storage.mjs && node --check scripts/test-browser.mjs && node --check src/exercise-details.mjs && node --check desktop/main.mjs && node --check desktop/preload.cjs && node --check desktop/coach-service.mjs && node --check desktop/start.mjs && node --check vm/transfer-crypto.mjs && node --check vm/credential-encryption.mjs && node --check vm/sdk.mjs && node --check vm/setup.mjs && node --check desktop/vm-transfer/main.mjs && node --check desktop/vm-export-start.mjs",
     "start": "python3 -m http.server 8000",
     "build": "node scripts/build.mjs"
   },
