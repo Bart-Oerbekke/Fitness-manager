@@ -6,7 +6,7 @@ const owner="synthetic@example.test",origin="https://test.tailnet.ts.net";
 async function fixture(t){
  let requests=0,clock=100000000,release;
  const client={getSession:async()=>({status:"connected",sharing:true,identity:{email:"secret"}}),listModels:async()=>[{slug:"test",displayName:"Test"}],streamResponse:async()=>{requests++;if(release)await release.promise;return{text:"synthetic answer"}}};
- const server=createCoachHttp({client,owner,origin,now:()=>clock});
+ const server=createCoachHttp({client,owner,origin,now:()=>clock,appAssets:new Map([["/app/",{data:Buffer.from("<html>private app</html>"),type:"text/html; charset=utf-8"}],["/app/sw.js",{data:Buffer.from("/* worker */"),type:"text/javascript; charset=utf-8"}]])});
  server.listen(0,"127.0.0.1");await once(server,"listening");
  t.after(()=>{server.closeAllConnections();server.close()});
  const root="http://127.0.0.1:"+server.address().port;
@@ -19,7 +19,7 @@ test("owner only, no CORS, no public or other-user access, no account identity l
  const f=await fixture(t);
  assert.equal((await fetch(f.root+"/api/status")).status,403);
  assert.equal((await f.get("/api/status",{"tailscale-user-login":"other"})).status,403);
- const r=await f.get("/api/status");assert.deepEqual(await r.json(),{version:"0.1.0",connected:true});
+ const r=await f.get("/api/status");assert.deepEqual(await r.json(),{version:"0.2.0",connected:true});
  assert.equal(r.headers.get("access-control-allow-origin"),null);assert.equal(r.headers.get("cache-control"),"no-store");
  assert.equal((await f.get("/",{origin:"https://other.example"})).status,403);
  assert.equal((await f.get("/.config/fitness-manager-vm/chatgpt-auth.json")).status,404);
@@ -39,4 +39,14 @@ test("only one inference at a time",async t=>{
  const first=f.post(valid);
  try{for(let i=0;i<100&&!f.count();i++)await new Promise(r=>setTimeout(r,5));assert.equal(f.count(),1);assert.equal((await f.post(valid)).status,429)}finally{release()}
  assert.equal((await first).status,200);
+});
+
+test("private app assets have the same owner boundary and no arbitrary files",async t=>{
+ const f=await fixture(t);
+ assert.equal((await fetch(f.root+"/app/")).status,403);
+ assert.equal((await f.get("/app/",{"tailscale-user-login":"other"})).status,403);
+ assert.equal((await f.get("/app/",{"sec-fetch-site":"cross-site"})).status,403);
+ const r=await f.get("/app/");assert.equal(r.status,200);assert.equal(await r.text(),"<html>private app</html>");assert.match(r.headers.get("content-security-policy"),/worker-src 'self'/);
+ assert.equal((await f.get("/app/sw.js")).status,200);
+ for(const p of ["/app/.git/config","/app/vm/coach-server.mjs","/app/%2e%2e/vm/setup.mjs","/app/src/private-coach.mjs?arbitrary"])assert.equal((await f.get(p)).status,404);
 });

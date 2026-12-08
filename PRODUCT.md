@@ -123,3 +123,6 @@ Personal self-hosted Google Cloud/Tailscale runtime using existing Plus plan. Fi
 
 ## Private coach backend 0.1.0
 First iPhone connection test with fixed fictitious prompt, explicit consent and model selection. Real training data stays in existing app until mobile integration and validation are proven. No autonomous writes or schedules.
+
+## Private mobile coach 0.20.0-dev.4
+Owner-only full PWA at /app/ on existing VM. Explicit per-question context preview and consent, live models, direct answers and validated editable workout proposal. No automatic changes, no autonomous scheduling. Existing 0.19.1 remains untouched; deliberate export/import into independent origin after synthetic preview, no synchronization or automatic migration.

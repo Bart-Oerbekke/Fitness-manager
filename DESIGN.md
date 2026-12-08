@@ -166,3 +166,6 @@ One-time Windows transfer uses native file and confirmation dialogs, compares VM
 
 ## Private coach connection test
 Separate compact mobile browser page, connection status, model selector, explicit test consent, pending/error/answer states. No changes to existing app screens or history.
+
+## Private mobile coach dev.4
+Reuse coach screen, question/model selection, explicit consent sheet, pending/error/retry and review. Private connection status instead of desktop account controls. Settings explains separate local data. Existing navigation, workout editor and public handoff retained. No sixth tab or extra dependency.

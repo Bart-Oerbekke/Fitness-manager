@@ -96,3 +96,6 @@ vm/README.md documents staged secure transfer per official SIWC VM guide. Pinned
 
 ## Private coach backend 0.1.0
 Node HTTP loopback 8787, trusted local Serve proxy owner identity, strict same-origin writes, explicit consent, bounded body/output and model allowlist, one concurrent operation; no storage or additional dependencies. Separate fixed synthetic question test page. Preserve existing SDK credential store. See vm/COACH.md. No actual PWA origin change or migration.
+
+## Private mobile coach dev.4
+Shared build allowlist, private /app/ static assets behind existing same-owner Tailscale checks; separate /app/ worker scope, API never cached by worker. Relative same-origin API adapter only on HTTPS .ts.net /app/; no cross-origin or paid fallback. Existing bounded JSON/guardrails, explicit consent, discard response on changed context, no schema changes. Old origin stays intact; explicit backup export/import only. VM dist built before service restart; root test page remains.

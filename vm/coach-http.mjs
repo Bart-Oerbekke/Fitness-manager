@@ -5,15 +5,15 @@ const script=readFileSync(new URL("./coach-test.js",import.meta.url));
 const MAX_BODY=128*1024,MAX_PROMPT=100000;
 class HttpError extends Error{constructor(status,message){super(message);this.status=status}}
 const fail=(s,m)=>{throw new HttpError(s,m)};
-export function createCoachHttp({client,owner,origin,now=Date.now}){
+export function createCoachHttp({client,owner,origin,now=Date.now,appAssets=new Map()}){
  if(typeof owner!=="string"||!owner.trim()||/[\r\n]/.test(owner))throw Error("Missing owner");
  const url=new URL(origin);
  if(url.protocol!=="https:"||!url.hostname.endsWith(".ts.net")||url.origin!==origin||url.port)throw Error("Invalid private HTTPS origin");
  let busy=false,attempts=[],catalog=null;
  const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","X-Frame-Options":"DENY","Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'","Permissions-Policy":"camera=(), microphone=(), geolocation=()"};
- function send(res,status,value,type="application/json; charset=utf-8"){
+ function send(res,status,value,type="application/json; charset=utf-8",extra={}){
   if(res.destroyed||res.writableEnded)return;
-  res.writeHead(status,{...headers,"Content-Type":type});
+  res.writeHead(status,{...headers,"Content-Type":type,...extra});
   res.end(type.startsWith("application/json")?JSON.stringify(value):value);
  }
  async function exclusive(fn){if(busy)fail(429,"Er loopt al een coachverzoek.");busy=true;try{return await fn()}finally{busy=false}}
@@ -40,11 +40,15 @@ export function createCoachHttp({client,owner,origin,now=Date.now}){
    if(req.socket.remoteAddress!=="127.0.0.1"||req.headers["tailscale-user-login"]!==owner)fail(403,"Geen toegang.");
    if(req.headers.origin&&req.headers.origin!==origin)fail(403,"Ongeldige herkomst.");
    if(req.headers["sec-fetch-site"]==="cross-site")fail(403,"Ongeldige herkomst.");
+   if(req.method==="GET"&&appAssets.has(req.url)){
+    const asset=appAssets.get(req.url);
+    return send(res,200,asset.data,asset.type,{"Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"});
+   }
    if(req.method==="GET"&&req.url==="/")return send(res,200,page,"text/html; charset=utf-8");
    if(req.method==="GET"&&req.url==="/coach-test.js")return send(res,200,script,"text/javascript; charset=utf-8");
    if(req.method==="GET"&&req.url==="/api/status"){
     const s=await exclusive(()=>client.getSession());
-    return send(res,200,{version:"0.1.0",connected:s.status==="connected"&&s.sharing===true});
+    return send(res,200,{version:"0.2.0",connected:s.status==="connected"&&s.sharing===true});
    }
    if(req.method==="GET"&&req.url==="/api/models")return send(res,200,{models:await exclusive(models)});
    if(req.method==="POST"&&req.url==="/api/coach"){

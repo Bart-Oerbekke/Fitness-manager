@@ -1,0 +1,5 @@
+import { exerciseMedia } from '../src/exercise-details.mjs';
+export const assets = [
+  'index.html', 'manifest.webmanifest', 'icon.svg', 'sw.js',
+  'src/app.mjs', 'src/private-coach.mjs', 'src/core.mjs', 'src/library.mjs', 'src/style.css', 'src/storage.mjs', 'src/exercise-details.mjs', 'LICENSES.md', 'media/exercises/LICENSE.md', ...exerciseMedia
+];
