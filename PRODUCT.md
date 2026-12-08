@@ -126,3 +126,6 @@ First iPhone connection test with fixed fictitious prompt, explicit consent and 
 
 ## Private mobile coach 0.20.0-dev.4
 Owner-only full PWA at /app/ on existing VM. Explicit per-question context preview and consent, live models, direct answers and validated editable workout proposal. No automatic changes, no autonomous scheduling. Existing 0.19.1 remains untouched; deliberate export/import into independent origin after synthetic preview, no synchronization or automatic migration.
+
+## Coach 0.20.0-dev.5
+Private/mobile and connected desktop chat with last 30 local question/answer pairs, last 6 pairs sent for follow-up, editable sports profile (goals, level, gym/team days, equipment, duration), explicit revocable context consent independent of OAuth. No automatic requests. Future conditional workout templates allowed with missing data, no actual readiness clearance, no automatic scheduling. Approved validated library-based workouts saved directly. Existing public handoff retained.

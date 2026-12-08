@@ -1,3 +1,4 @@
+import {normalizeCoachChat} from "./coach-chat.mjs";
 // Local-only persistence. No authentication, server calls, or user identity.
 export const LEGACY_KEY="fm-local-preview-v1";
 export const DB_NAME="fitness-manager-local";
@@ -16,6 +17,7 @@ export function normalizeState(value){
   for(const k of ["favorites","recent"]){if(copy[k]==null)copy[k]=[];if(!Array.isArray(copy[k])||!copy[k].every(x=>typeof x==="string"))throw Error("Onbekende voorkeuren")}
   if(copy.recovery==null)copy.recovery=[];
   if(!Array.isArray(copy.recovery)||!copy.recovery.every(x=>obj(x)&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&["sleep","energy","soreness"].every(k=>Number.isInteger(x[k])&&x[k]>=1&&x[k]<=5)))throw Error("Onbekende herstelstructuur");
+  if(copy.coachChat!==undefined)copy.coachChat=normalizeCoachChat(copy.coachChat);
   return copy;
 }
 export function parseLegacy(raw){return raw===null?emptyState():normalizeState(JSON.parse(raw))}

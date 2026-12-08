@@ -169,3 +169,6 @@ Separate compact mobile browser page, connection status, model selector, explici
 
 ## Private mobile coach dev.4
 Reuse coach screen, question/model selection, explicit consent sheet, pending/error/retry and review. Private connection status instead of desktop account controls. Settings explains separate local data. Existing navigation, workout editor and public handoff retained. No sixth tab or extra dependency.
+
+## Coach dev.5
+Conversation with right-aligned user bubbles, flat readable coach replies, separate workout cards, compact composer, status and retry. Short first-use disclosure, technical prompt collapsed in details, consent revocable in settings. Profile and chat reset explicit, no new navigation tab. Workout add confirmation without scheduling; current local week advice remains. Local history limit visibly disclosed.

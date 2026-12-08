@@ -1,6 +1,7 @@
 import {footballCoachPrompt,parseFootballCoachReply,footballCoachWeek,footballCoachExercises,validDate,visibleEvents,programStatus,programStats,reconcileProgram,removeProgram,workoutDeletion,removeWorkout,deleteHistory,validateHistoryDraft,historyBlock,setTarget,validSetTargets,circuitMembers,duplicateBlock,muscleStats,liveRecords,todaySummary,unlinkPair,validSupersets,sessionExercise,canChangeExercise,changeSessionExercise,skipSessionExercise,moveSessionExercise,pairedPartner,restAfterSet,setLabel,validRpe,validRecovery,sportLoad,exerciseMetrics,calendarDisplayItems,removeSessionSet,weekSummary,moveItem,addExtraSet,extendRest,nextInput,copyWeekValues,orderedLibrary,monthShift,monthCells,calendarItems,dateAdd,weekday,repRange,validReps,validKg,copyField,confirmSet,occurrences,snapshot,priorSessions,weeklyMinutes,filterLibrary} from './core.mjs';
 import {library} from './library.mjs';
 import {createPrivateCoach} from './private-coach.mjs';
+import {emptyCoachChat,validateCoachProfile,coachChatPrompt,parseCoachChatReply,buildCoachWorkout,coachExerciseLabel,COACH_MAX_TURNS} from './coach-chat.mjs';
 import {getExerciseDetail,exerciseDetails} from './exercise-details.mjs';
 import {parseBackup,MAX_BACKUP_BYTES,LEGACY_KEY,emptyState,openLocalStore,createSaveQueue} from './storage.mjs';
 const $=id=>document.getElementById(id), h=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])), id=()=>crypto.randomUUID(), dateToday=()=>{let d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}, fmt=d=>new Date(d+"T12:00:00").toLocaleDateString("nl-NL",{day:"numeric",month:"short",year:"numeric"}), monday=d=>dateAdd(d,-((weekday(d)+6)%7)), copy=x=>structuredClone(x);
@@ -123,17 +124,28 @@ let coachQuestion="",coachResponse="",coachStatus="";
 let desktopCoachSession=null,desktopCoachModels=[],desktopCoachModel="",desktopCoachBusy=false,desktopCoachError="",desktopCoachAnswer="";
 const privateCoach=createPrivateCoach(window.location);
 const desktopCoach=()=>window.fmCoach||privateCoach||null;
-let reviewedCoachPrompt=null;
+const COACH_CONSENT_KEY="fm-coach-context-consent-v1";
+let coachPendingQuestion="",coachConsentSession=false;
+function coachChat(){return db.coachChat||emptyCoachChat()}
+function coachConsent(){try{return localStorage.getItem(COACH_CONSENT_KEY)==="yes"}catch{return coachConsentSession}}
+function setCoachConsent(value){coachConsentSession=value;try{if(value)localStorage.setItem(COACH_CONSENT_KEY,"yes");else localStorage.removeItem(COACH_CONSENT_KEY)}catch{}}
+function coachContextNotice(){return "Bij verzenden deelt Fitness Manager je vraag, sportprofiel, agenda, maximaal 14 recente trainingslogs, herstel en de laatste 6 gesprekken (vraag en antwoord) met ChatGPT via de gekoppelde verbinding. Alleen bij jouw eigen verzendactie. Je kunt dit intrekken in Instellingen. De laatste 30 vraag-antwoordparen blijven lokaal bewaard en zitten in je back-up."}
+function coachSharingPanel(){return '<p class="form-hint">'+h(coachConsent()?"Trainingscontext delen: toegestaan.":"Trainingscontext delen: niet toegestaan.")+'</p>'+b(coachConsent()?"Toestemming intrekken":"Toestemming instellen",coachConsent()?"coach-revoke":"coach-consent","outline full")+'<small>'+h(coachContextNotice())+'</small>'+b("Sportprofiel","coach-profile","quiet full")+b("Chatgeschiedenis wissen","coach-clear","quiet full",(desktopCoachBusy?"disabled":""))+'<a class="coach-external" href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">ChatGPT-gebruik beheren</a>'}
+function coachWorkoutCard(t){
+ if(!t.workout)return "";
+ const w=t.workout;
+ return '<section class="coach-workout"><strong>'+h(w.name)+'</strong><small>Circa '+w.minutes+' min · voorwaardelijk workouttemplate</small>'+w.exercises.map(e=>{const c=coachExerciseLabel(e.exerciseId);return '<div class="coach-exercise"><strong>'+h(c.name)+'</strong><small>'+e.sets+' × '+e.reps+(c.each?" ea":"")+' · '+e.rest+' sec rust</small></div>'}).join("")+'<small>Geen automatisch trainingsmoment. Controleer op de dag zelf je herstel en voetbalagenda.</small>'+b(t.savedWorkoutId?"Toegevoegd aan workouts":"Toevoegen aan workouts","coach-save-workout","outline full",'data-id="'+h(t.id)+'" '+(t.savedWorkoutId||desktopCoachBusy?"disabled":""))+'</section>';
+}
 function desktopCoachPanel(){
- const s=desktopCoachSession,sharing=s?.status==="connected"&&s.sharing===true,disabled=desktopCoachBusy?"disabled":"";
- const connection=privateCoach?'<p class="form-hint">'+(sharing?'ChatGPT-abonnement verbonden via je privéserver':'Privécoach niet verbonden. Controleer Tailscale en je VM.')+'</p>'+b("Verbinding controleren","coach-native-refresh","quiet",disabled):sharing?'<p class="form-hint">ChatGPT-abonnement verbonden · '+h(s.identity?.email||"persoonlijk account")+'</p>'+b("Gebruik beheren","coach-native-usage","quiet",disabled)+b("Verbinding verbreken","coach-native-disconnect","quiet",disabled):'<p>Gebruik je eigen ChatGPT-abonnement. Er is geen API-key nodig.</p>'+b(s?.status==="connected"?"Gebruik van abonnement toestaan":"Verder met ChatGPT",s?.status==="connected"?"coach-native-reconsent":"coach-native-connect","primary full",disabled);
- const controls=sharing?'<label for="coach-model">Model</label><select id="coach-model" '+disabled+'>'+desktopCoachModels.map(m=>'<option value="'+h(m.slug)+'" '+(m.slug===desktopCoachModel?"selected":"")+'>'+h(m.displayName)+'</option>').join("")+'</select><label for="coach-question">Je vraag</label><textarea id="coach-question" rows="3" maxlength="500" '+disabled+' placeholder="Hoe kan ik deze week explosiviteit trainen?">'+h(coachQuestion)+'</textarea>'+b("Gegevens bekijken en vraag versturen","coach-native-ask","primary full",desktopCoachBusy||!desktopCoachModel?"disabled":""):"";
- return '<section class="manage-card coach-chat"><h2>AI-coach · ChatGPT</h2>'+connection+controls+(desktopCoachBusy?'<p role="status">ChatGPT-actie bezig…</p>':"")+(desktopCoachBusy&&!sharing&&!privateCoach?b("Aanmelden annuleren","coach-native-cancel","quiet full"):"")+(desktopCoachError?'<p role="alert" class="form-hint">'+h(desktopCoachError)+'</p>':"")+(desktopCoachAnswer?'<p class="coach-advice">'+h(desktopCoachAnswer)+'</p>'+b("Advies opnieuw beoordelen","coach-native-review","outline full",disabled):"")+'<small>Geen automatische opslag of planning. Alleen de door jou bevestigde trainingscontext wordt naar ChatGPT verzonden.</small></section>';
+ const s=desktopCoachSession,sharing=s?.status==="connected"&&s.sharing===true,disabled=desktopCoachBusy?"disabled":"",chat=coachChat();
+ const connection=privateCoach?b("Verbinding controleren","coach-native-refresh","quiet",disabled):sharing?b("Verbinding verbreken","coach-native-disconnect","quiet",disabled):b(s?.status==="connected"?"Gebruik abonnement toestaan":"Verder met ChatGPT",s?.status==="connected"?"coach-native-reconsent":"coach-native-connect","outline full",disabled);
+ const messages=chat.turns.map(t=>'<article class="coach-turn"><p class="coach-user-message">'+h(t.question)+'</p><div class="coach-assistant"><small>Personal Trainer</small><p class="coach-advice">'+h(t.advice)+'</p>'+coachWorkoutCard(t)+'</div></article>').join("");
+ return '<section class="manage-card coach-chat coach-conversation"><div class="row between wrap"><h2>AI-coach</h2><small>'+h(sharing?"ChatGPT verbonden":"Niet verbonden")+'</small></div><div class="row between wrap">'+b("Sportprofiel","coach-profile","quiet",disabled)+b("Nieuwe chat","coach-clear","quiet",disabled)+connection+'</div>'+(sharing?'<label for="coach-model">Model</label><select id="coach-model" '+disabled+'>'+desktopCoachModels.map(m=>'<option value="'+h(m.slug)+'" '+(m.slug===desktopCoachModel?"selected":"")+'>'+h(m.displayName)+'</option>').join("")+'</select><small>Gebruikt je ChatGPT-abonnement · <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Gebruik beheren</a></small>':"")+'<div class="coach-messages" aria-label="Gespreksgeschiedenis">'+(messages||'<p class="form-hint">Stel je coach een vraag of vraag om een concrete workout. Je kunt altijd doorvragen.</p>')+(coachPendingQuestion?'<article class="coach-turn"><p class="coach-user-message">'+h(coachPendingQuestion)+'</p><p role="status">Coach denkt na…</p></article>':"")+'</div>'+(desktopCoachError?'<p role="alert" class="form-hint">'+h(desktopCoachError)+'</p>':"")+'<div class="coach-composer"><label for="coach-question">Bericht aan je coach</label><textarea id="coach-question" rows="2" maxlength="1000" '+disabled+' placeholder="Vraag iets over je training…">'+h(coachQuestion)+'</textarea>'+b("Verstuur","coach-native-ask","primary full",!sharing||desktopCoachBusy||!desktopCoachModel?"disabled":"")+'<small>'+h(coachConsent()?"Trainingscontext delen staat aan.":"Bij je eerste bericht vragen we toestemming.")+'</small>'+b("Gegevens en privacy","coach-privacy","quiet full",disabled)+'</div></section>';
 }
 async function desktopCoachAction(fn){
  if(desktopCoachBusy||!desktopCoach())return;
  desktopCoachBusy=true;desktopCoachError="";if(page==="coach")render();
- try{await fn(desktopCoach())}catch(e){desktopCoachError=e.message||"ChatGPT-actie mislukt."}finally{desktopCoachBusy=false;if(page==="coach")render()}
+ try{await fn(desktopCoach())}catch(e){desktopCoachError=e.message||"ChatGPT-actie mislukt."}finally{desktopCoachBusy=false;coachPendingQuestion="";if(page==="coach")render()}
 }
 async function desktopCoachRefresh(bridge){
  desktopCoachSession=null;desktopCoachModels=[];
@@ -141,20 +153,54 @@ async function desktopCoachRefresh(bridge){
  desktopCoachModels=desktopCoachSession.sharing?await bridge.models():[];
  if(!desktopCoachModels.some(m=>m.slug===desktopCoachModel))desktopCoachModel=desktopCoachModels[0]?.slug||"";
 }
+function coachPrivacy(){
+ showDialog("Gegevens en privacy",coachSharingPanel()+'<details><summary>Technische details bekijken</summary><label for="coach-native-prompt">Voorbeeld van de te delen gegevens</label><textarea id="coach-native-prompt" rows="8" readonly>'+h(coachChatPrompt(db,dateToday(),coachQuestion.trim()||"Voorbeeldvraag"))+'</textarea></details>',()=>{});
+ $("dialog-form").querySelector('button[type="submit"]').hidden=true;
+}
+function coachConsentDialog(after){
+ showDialog("Trainingscontext delen",'<p>'+h(coachContextNotice())+'</p><p>Je toestemming geldt voor volgende berichten vanaf dit apparaat. Je kunt die altijd intrekken. Er wordt nooit automatisch een vraag verstuurd.</p><details><summary>Technische details bekijken</summary><textarea aria-label="Voorbeeld van de te delen gegevens" rows="6" readonly>'+h(coachChatPrompt(db,dateToday(),coachQuestion.trim()||"Voorbeeldvraag"))+'</textarea></details>',()=>{setCoachConsent(true);if(after)after();else render()});
+ $("dialog-form").querySelector('button[type="submit"]').textContent=after?"Toestaan en versturen":"Toestaan";
+}
+function coachProfileDialog(){
+ const p=coachChat().profile;
+ showDialog("Sportprofiel",'<p class="form-hint">Vul alleen in wat de coach moet weten. Lege velden zijn onbekend, geen aanname.</p>'+field("Doelen","goal",p.goal,"text","maxlength=200 placeholder=\"Explosiviteit, kracht\"")+field("Niveau en ervaring","level",p.level,"text","maxlength=200 placeholder=\"Amateurvoetbal, gymervaring\"")+field("Beschikbare gymdagen","gymDays",p.gymDays,"text","maxlength=200 placeholder=\"Maandag of woensdag\"")+field("Vaste voetbaltrainingen","teamDays",p.teamDays,"text","maxlength=200 placeholder=\"Dinsdag en donderdag\"")+field("Beschikbaar materiaal","equipment",p.equipment,"text","maxlength=200 placeholder=\"Volledige gym\"")+field("Gewenste trainingsduur (minuten)","minutes",p.minutes,"number","required min=15 max=90"),form=>{
+  const next=validateCoachProfile({goal:String(form.get("goal")||""),level:String(form.get("level")||""),gymDays:String(form.get("gymDays")||""),teamDays:String(form.get("teamDays")||""),equipment:String(form.get("equipment")||""),minutes:Number(form.get("minutes"))});
+  db.coachChat={...coachChat(),profile:next};save();render();
+ });
+}
+function coachClear(){
+ if(desktopCoachBusy)return;
+ showDialog("Nieuwe chat",'<p>Wis de lokale chatgeschiedenis. Je sportprofiel en opgeslagen workouts blijven behouden. Eerder naar ChatGPT verzonden berichten worden niet gewist.</p>',()=>{db.coachChat={...coachChat(),turns:[]};coachQuestion="";save();render()});
+ $("dialog-form").querySelector('button[type="submit"]').textContent="Chat wissen";
+}
 function desktopCoachAsk(){
  if(desktopCoachBusy||!desktopCoachModel||!desktopCoachSession?.sharing)return;
- const question=coachQuestion,prompt=footballCoachPrompt(db,dateToday(),question),model=desktopCoachModel;
- showDialog("Gegevens delen met ChatGPT",'<p>Controleer je trainingscontext: sportplanning, maximaal 14 recente trainingslogs en herstel. Bevestigen verstuurt deze naar ChatGPT'+(privateCoach?' via je privéserver':'')+'.</p><label for="coach-native-prompt">Te delen gegevens</label><textarea id="coach-native-prompt" rows="8" readonly>'+h(prompt)+'</textarea><label class="checklabel"><input type="checkbox" name="share" required> Ik geef toestemming voor deze vraag en trainingscontext.</label>',form=>{
-  if(!form.has("share"))return;
-  void desktopCoachAction(async bridge=>{
-   desktopCoachAnswer="";coachResponse="";reviewedCoachPrompt=null;
-   const raw=await bridge.ask(model,prompt);
-   if(footballCoachPrompt(db,dateToday(),question)!==prompt)throw Error("Je trainingscontext is gewijzigd. Vraag opnieuw advies.");
-   const reply=parseFootballCoachReply(raw,db,dateToday());
-   coachResponse=raw;desktopCoachAnswer=reply.advice;reviewedCoachPrompt={question,prompt};
-   if(page==="coach"&&!$("dialog").open)coachReview(reply);
-  });
+ const question=coachQuestion.trim();if(!question){desktopCoachError="Typ eerst een bericht.";render();return}
+ if(!coachConsent()){coachConsentDialog(desktopCoachAsk);return}
+ const source=db,model=desktopCoachModel;
+ let prompt;try{prompt=coachChatPrompt(db,dateToday(),question)}catch(e){desktopCoachError=e.message;render();return}
+ coachPendingQuestion=question;
+ void desktopCoachAction(async bridge=>{
+  if(!coachConsent())throw Error("Toestemming ingetrokken.");
+  const raw=await bridge.ask(model,prompt);
+  if(db!==source||!coachConsent()||storageError||queue?.status.failure)throw Error("Gesprek gewijzigd of toestemming ingetrokken. Antwoord niet opgeslagen.");
+  const reply=parseCoachChatReply(raw);
+  if(coachChatPrompt(db,dateToday(),question)!==prompt)throw Error("Je trainingscontext is gewijzigd. Vraag opnieuw advies.");
+  const turn={id:id(),question,...reply,savedWorkoutId:null};
+  db.coachChat={...coachChat(),turns:[...coachChat().turns,turn].slice(-COACH_MAX_TURNS)};
+  save();coachQuestion="";coachPendingQuestion="";
  });
+}
+function coachSaveWorkout(turnId){
+ if(desktopCoachBusy||db.active)return alert("Rond eerst de actieve training af.");
+ const t=coachChat().turns.find(x=>x.id===turnId);if(!t?.workout||t.savedWorkoutId)return;
+ showDialog("Workout toevoegen",'<p>'+h(t.workout.name)+' wordt als losse workout opgeslagen, niet ingepland. Dit is geen toestemming om vandaag te trainen. Controleer je actuele belastbaarheid en gebruik alleen vertrouwde oefeningen.</p><div class="coach-workout">'+t.workout.exercises.map(e=>'<p>'+h(coachExerciseLabel(e.exerciseId).name)+' · '+e.sets+' × '+e.reps+' · '+e.rest+' sec rust</p>').join("")+'</div>',()=>{
+  const latest=coachChat().turns.find(x=>x.id===turnId);if(!latest?.workout||latest.savedWorkoutId||db.active||storageError||queue?.status.failure)return;
+  const w=buildCoachWorkout(latest.workout,id);db.workouts.push(w);
+  db.coachChat={...coachChat(),turns:coachChat().turns.map(x=>x.id===turnId?{...x,savedWorkoutId:w.id}:x)};
+  save();render();
+ });
+ $("dialog-form").querySelector('button[type="submit"]').textContent="Workout toevoegen";
 }
 
 function coachTile(date){
@@ -469,7 +515,7 @@ function refreshProgressRegion(selector,markup,action,attribute,value){
  if(Math.abs(window.scrollY-y)>1)window.scrollTo(0,y);
 }
 
-const APP_VERSION="0.20.0-dev.4";
+const APP_VERSION="0.20.0-dev.5";
 let updateRegistration=null,updateMessage="Nog niet gecontroleerd",updateBusy=false,updateApplying=false,updateSeenController=null;
 function updateBlocked(){return restoreBusy||!booted||!!db.active||!!storageError||!!queue?.status.failure||$("dialog").open||page!=="settings"}
 function updatePanel(){
@@ -533,12 +579,12 @@ async function selectBackup(file){
 async function restoreBackup(incoming){
  if(restoreBusy||updateApplying||!booted||db.active||storageError||queue.status.failure||page!=="settings")return;
  restoreBusy=true;for(const id of ["app","nav","accessory","dialog"])$(id).inert=true;const status=$("backup-status");if(status)status.textContent="Back-up herstellen…";
- try{await queue.flush();if(queue.status.failure||db.active)throw Error("Opslag niet gereed voor herstel");const revision=await store.restore(queue.status.revision,incoming);store.revision=revision;db=incoming;queue=createSaveQueue(store,storageStatus);draft=null;opened=null;libraryReturn=false;sessionReplace=-1;selected=dateToday();week=monday(selected);prNotice="";render();storageStatus();$("backup-status").textContent="Back-up hersteld. Vorige gegevens zijn exporteerbaar."}
+ try{await queue.flush();if(queue.status.failure||db.active)throw Error("Opslag niet gereed voor herstel");const revision=await store.restore(queue.status.revision,incoming);store.revision=revision;db=incoming;setCoachConsent(false);coachQuestion="";queue=createSaveQueue(store,storageStatus);draft=null;opened=null;libraryReturn=false;sessionReplace=-1;selected=dateToday();week=monday(selected);prNotice="";render();storageStatus();$("backup-status").textContent="Back-up hersteld. Vorige gegevens zijn exporteerbaar."}
  catch(e){if(e.code==="CONFLICT"){storageError=e;storageStatus()}else if(status)status.textContent=e.message}
  finally{restoreBusy=false;for(const id of ["app","nav","accessory","dialog"])$(id).inert=!!(storageError||queue?.status.failure)}
 }
 async function exportPrevious(){try{const previous=await store.previous();if(!previous){$("backup-status").textContent="Nog geen vorige herstelkopie.";return}downloadJSON(previous.payload,"fitness-manager-voor-herstel-"+dateToday()+".json");$("backup-status").textContent="Vorige herstelkopie geëxporteerd."}catch(e){if($("backup-status"))$("backup-status").textContent=e.message}}
-function settings(){return header("Instellingen")+'<div class="settings-stack">'+card("Applicatie",'<div id="update-panel">'+updatePanel()+'</div>')+card("Gegevens op dit apparaat",(privateCoach?'<p class="form-hint">Privéversie: deze app heeft eigen lokale opslag. Importeer bewust een back-up van je oude app. Er is geen synchronisatie tussen beide versies.</p>':"")+'<p id="storage-detail">Je trainingen worden op dit apparaat opgeslagen.</p><div class="action-menu">'+menuAction("download","Back-up exporteren","export")+menuAction("upload","Back-up importeren","backup-select",db.active?"disabled":"")+menuAction("download","Gegevens vóór laatste herstel exporteren","backup-previous")+menuAction("settings","Blijvende browseropslag aanvragen","persist-storage")+'</div><input type="file" id="backup-file" accept=".json,application/json" hidden><p id="backup-status" role="status" class="form-hint">'+(db.active?"Rond de actieve training eerst af.":"Importeren vervangt de lokale gegevens.")+'</p><p class="muted">Maak regelmatig een back-up: bij het wissen van websitegegevens kan je historie verloren gaan.</p>')+'<details class="manage-card settings-details" '+(settingsDetailsOpen?"open":"")+'><summary>Test- en technische informatie</summary><div class="settings-details-body"><p>Lokale testversie. Gebruik fictieve testgegevens. Opslag via IndexedDB; er worden geen trainingsgegevens naar Supabase verzonden.</p><p>Apple-login en synchronisatie zijn nog niet aangesloten.</p><small>Uitgesteld: Apple-login · Cloudsynchronisatie · BridgeAthletic-import · Apple Health'+(privateCoach?'':' · AI-modelkoppeling')+'</small>'+b("Voorbeeldworkout","demo-workout","outline full demo-link")+'</div></details></div>'}
+function settings(){return header("Instellingen")+'<div class="settings-stack">'+card("Applicatie",'<div id="update-panel">'+updatePanel()+'</div>')+(desktopCoach()?card("AI-coach en privacy",coachSharingPanel()):"")+card("Gegevens op dit apparaat",(privateCoach?'<p class="form-hint">Privéversie: deze app heeft eigen lokale opslag. Importeer bewust een back-up van je oude app. Er is geen synchronisatie tussen beide versies.</p>':"")+'<p id="storage-detail">Je trainingen worden op dit apparaat opgeslagen.</p><div class="action-menu">'+menuAction("download","Back-up exporteren","export")+menuAction("upload","Back-up importeren","backup-select",db.active?"disabled":"")+menuAction("download","Gegevens vóór laatste herstel exporteren","backup-previous")+menuAction("settings","Blijvende browseropslag aanvragen","persist-storage")+'</div><input type="file" id="backup-file" accept=".json,application/json" hidden><p id="backup-status" role="status" class="form-hint">'+(db.active?"Rond de actieve training eerst af.":"Importeren vervangt de lokale gegevens.")+'</p><p class="muted">Maak regelmatig een back-up: bij het wissen van websitegegevens kan je historie verloren gaan.</p>')+'<details class="manage-card settings-details" '+(settingsDetailsOpen?"open":"")+'><summary>Test- en technische informatie</summary><div class="settings-details-body"><p>Lokale testversie. Gebruik fictieve testgegevens. Opslag via IndexedDB; er worden geen trainingsgegevens naar Supabase verzonden.</p><p>Apple-login en synchronisatie zijn nog niet aangesloten.</p><small>Uitgesteld: Apple-login · Cloudsynchronisatie · BridgeAthletic-import · Apple Health'+(privateCoach?'':' · AI-modelkoppeling')+'</small>'+b("Voorbeeldworkout","demo-workout","outline full demo-link")+'</div></details></div>'}
 function showDialog(title,body,handler){let d=$("dialog");d.setAttribute("aria-labelledby","dialog-title");d.innerHTML='<form id="dialog-form" class="compact-form"><div class="dialog-heading"><h2 id="dialog-title">'+h(title)+'</h2>'+b(uiIcon("close"),"dialog-close","dialog-x",'aria-label="Sluiten"')+'</div><div class="dialog-fields">'+body+'</div><div class="dialog-actions">'+b("Annuleren","dialog-close","dialog-cancel")+'<button type="submit" class="primary">Bevestigen</button></div></form>';if(!d.open)d.showModal();updateAccessory();$("dialog-form").onsubmit=ev=>{ev.preventDefault();const form=new FormData(ev.currentTarget);d.close();handler(form)}}
 function activityNew(){showDialog("Nieuwe activiteit",selectField("Type","type",'<option value="football">Voetbaltraining</option><option value="match">Voetbalwedstrijd</option><option value="other">Overige sport</option>')+field("Naam (optioneel)","name","","text",'placeholder="Bijv. teamtraining" maxlength=100')+fieldPair(field("Datum","date",selected,"date","required"),field("Tijdstip (optioneel)","time","","time"))+fieldPair(field("Verwachte duur","minutes","90","number","required min=1 max=1440"),field("Herhalen","weeks","1","number","required min=1 max=52"))+'<div class="repeat-days" hidden>'+weekdayPicker()+'</div><p class="form-hint">1 week = eenmalige activiteit.</p>',f=>{const date=f.get("date"),weeks=Number(f.get("weeks")),days=f.getAll("days").map(Number),type=f.get("type"),dates=weeks===1?[{date}]:occurrences(date,weeks,days.length?days:[weekday(date)]),series=id();dates.forEach(d=>db.events.push({id:id(),series,type,name:String(f.get("name")).trim()||types[type],date:d.date,time:f.get("time"),minutes:Number(f.get("minutes"))}));selected=date;week=monday(selected);save();go("agenda")});const form=$("dialog-form"),update=()=>{const repeating=Number(form.elements.weeks.value)>1;form.querySelector(".repeat-days").hidden=!repeating;for(const input of form.querySelectorAll('[name="days"]'))input.disabled=!repeating;form.querySelector(".form-hint").textContent=repeating?"Kies weekdagen; zonder selectie geldt de startdag.":"1 week = eenmalige activiteit."};form.elements.weeks.addEventListener("input",update);update()}
 function workoutOptions(){return db.workouts.filter(w=>!w.archived).map(w=>'<option value="'+w.id+'">'+h(w.name)+'</option>').join("")}
@@ -758,7 +804,12 @@ case "coach-open":go("coach");if(desktopCoach())void desktopCoachAction(desktopC
  case "coach-native-cancel":void desktopCoach()?.cancel().catch(()=>{});break;
  case "coach-native-usage":void desktopCoach()?.usage().catch(()=>{});break;
  case "coach-native-ask":desktopCoachAsk();break;
- case "coach-native-review":try{if(!reviewedCoachPrompt||footballCoachPrompt(db,dateToday(),reviewedCoachPrompt.question)!==reviewedCoachPrompt.prompt)throw Error("Je trainingscontext is gewijzigd. Vraag opnieuw advies.");coachReview(parseFootballCoachReply(coachResponse,db,dateToday()))}catch(e){desktopCoachError=e.message;render()}break;
+ case "coach-profile":if($("dialog").open)$("dialog").close();coachProfileDialog();break;
+ case "coach-privacy":coachPrivacy();break;
+ case "coach-consent":if($("dialog").open)$("dialog").close();coachConsentDialog();break;
+ case "coach-revoke":setCoachConsent(false);if($("dialog").open)$("dialog").close();render();break;
+ case "coach-clear":if($("dialog").open)$("dialog").close();coachClear();break;
+ case "coach-save-workout":coachSaveWorkout(eid);break;
  case "coach-export":coachExport();break;
  case "coach-copy":coachCopy();break;
  case "coach-import":coachImport();break;
