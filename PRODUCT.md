@@ -120,3 +120,6 @@ Persoonlijke desktopproef met echte ChatGPT-planinference na eigen toestemming, 
 
 ## VM coach stage
 Personal self-hosted Google Cloud/Tailscale runtime using existing Plus plan. First local consent, protected transfer, explicit data sharing; mobile coach remains open until live tests pass. No automatic workout changes or paid AI fallback.
+
+## Private coach backend 0.1.0
+First iPhone connection test with fixed fictitious prompt, explicit consent and model selection. Real training data stays in existing app until mobile integration and validation are proven. No autonomous writes or schedules.

@@ -93,3 +93,6 @@ Afzonderlijke desktop-wrapper, officiële gepinde DevKit lokaal installeren, OS-
 
 ## VM credential transfer (dev.3 tooling)
 vm/README.md documents staged secure transfer per official SIWC VM guide. Pinned internal ConnectionStore; Windows DPAPI staging, encrypted recipient-specific transport, systemd-creds --user host encryption, unique VM host ID, no plaintext credential export; no overwrite, no remote web listener. Synthetic test only; verify real OS and sign-in before use. App build asset allowlist unchanged.
+
+## Private coach backend 0.1.0
+Node HTTP loopback 8787, trusted local Serve proxy owner identity, strict same-origin writes, explicit consent, bounded body/output and model allowlist, one concurrent operation; no storage or additional dependencies. Separate fixed synthetic question test page. Preserve existing SDK credential store. See vm/COACH.md. No actual PWA origin change or migration.

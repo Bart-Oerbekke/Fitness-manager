@@ -247,3 +247,6 @@ User chose personal Google Cloud VM + Tailscale + existing ChatGPT Plus; target 
 
 ## Security dependency gate — 2026-12-08
 Owner's Windows npm audit fix reported 0 vulnerabilities and SDK build succeeded; supplied lockfile reviewed for registry URLs and key dependency versions. Pin source unchanged; allow only exact audited lockfile digest and no tracked source modifications; reject old lock and mismatched installed core package versions. Synthetic tests cover source and digest gate. Actual Linux install and Windows authentication not yet tested. No cloud changes, no release promotion, no database changes. CI pending at commit creation.
+
+## Private coach backend 0.1.0 — 2026-12-08
+Owner reported successful VM import, model discovery and synthetic inference. Scope: standalone phone smoke test, owner-only Tailscale Serve loopback HTTP, explicit same-origin consent, bounded request/response, concurrency and in-memory rate limit; no DB, no data transfer from app, no paid fallback. Synthetic HTTP tests exercise denied access, CSRF, model/consent validation, rate and concurrency. Selfreview; Tailscale actual proxy and physical iPhone test pending, CI pending. No version promotion, main merge, server install or production changes. See vm/COACH.md.

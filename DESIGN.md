@@ -163,3 +163,6 @@ Desktop toont verbinding, model, vraag, expliciete contextbevestiging, status en
 
 ## VM setup stage
 One-time Windows transfer uses native file and confirmation dialogs, compares VM fingerprint and selected account. Mobile UI unchanged until protected runtime is verified.
+
+## Private coach connection test
+Separate compact mobile browser page, connection status, model selector, explicit test consent, pending/error/answer states. No changes to existing app screens or history.
