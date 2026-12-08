@@ -125,17 +125,18 @@ let desktopCoachSession=null,desktopCoachModels=[],desktopCoachModel="",desktopC
 const privateCoach=createPrivateCoach(window.location);
 const desktopCoach=()=>window.fmCoach||privateCoach||null;
 const COACH_CONSENT_KEY="fm-coach-context-consent-v1";
-let coachPendingQuestion="",coachConsentSession=false;
+let coachPendingQuestion="",coachConsentOverride=null,coachConsentEpoch=0;
 function coachChat(){return db.coachChat||emptyCoachChat()}
-function coachConsent(){try{return localStorage.getItem(COACH_CONSENT_KEY)==="yes"}catch{return coachConsentSession}}
-function setCoachConsent(value){coachConsentSession=value;try{if(value)localStorage.setItem(COACH_CONSENT_KEY,"yes");else localStorage.removeItem(COACH_CONSENT_KEY)}catch{}}
+function coachConsent(){if(coachConsentOverride!==null)return coachConsentOverride;try{return localStorage.getItem(COACH_CONSENT_KEY)==="yes"}catch{return false}}
+function setCoachConsent(value){coachConsentEpoch++;coachConsentOverride=value;try{if(value)localStorage.setItem(COACH_CONSENT_KEY,"yes");else localStorage.removeItem(COACH_CONSENT_KEY);coachConsentOverride=null}catch{}}
 function coachContextNotice(){return "Bij verzenden deelt Fitness Manager je vraag, sportprofiel, agenda, maximaal 14 recente trainingslogs, herstel en de laatste 6 gesprekken (vraag en antwoord) met ChatGPT via de gekoppelde verbinding. Alleen bij jouw eigen verzendactie. Je kunt dit intrekken in Instellingen. De laatste 30 vraag-antwoordparen blijven lokaal bewaard en zitten in je back-up."}
 function coachSharingPanel(){return '<p class="form-hint">'+h(coachConsent()?"Trainingscontext delen: toegestaan.":"Trainingscontext delen: niet toegestaan.")+'</p>'+b(coachConsent()?"Toestemming intrekken":"Toestemming instellen",coachConsent()?"coach-revoke":"coach-consent","outline full")+'<small>'+h(coachContextNotice())+'</small>'+b("Sportprofiel","coach-profile","quiet full")+b("Chatgeschiedenis wissen","coach-clear","quiet full",(desktopCoachBusy?"disabled":""))+'<a class="coach-external" href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">ChatGPT-gebruik beheren</a>'}
 function coachWorkoutCard(t){
  if(!t.workout)return "";
  const w=t.workout;
- return '<section class="coach-workout"><strong>'+h(w.name)+'</strong><small>Circa '+w.minutes+' min · voorwaardelijk workouttemplate</small>'+w.exercises.map(e=>{const c=coachExerciseLabel(e.exerciseId);return '<div class="coach-exercise"><strong>'+h(c.name)+'</strong><small>'+e.sets+' × '+e.reps+(c.each?" ea":"")+' · '+e.rest+' sec rust</small></div>'}).join("")+'<small>Geen automatisch trainingsmoment. Controleer op de dag zelf je herstel en voetbalagenda.</small>'+b(t.savedWorkoutId?"Toegevoegd aan workouts":"Toevoegen aan workouts","coach-save-workout","outline full",'data-id="'+h(t.id)+'" '+(t.savedWorkoutId||desktopCoachBusy?"disabled":""))+'</section>';
+ return '<section class="coach-workout"><strong>'+h(w.name)+'</strong><small>Circa '+w.minutes+' min · voorwaardelijk workouttemplate</small>'+w.exercises.map(e=>{const c=coachExerciseLabel(e.exerciseId);return '<div class="coach-exercise"><strong>'+h(c.name)+'</strong><small>'+e.sets+' × '+e.reps+(c.each?" ea":"")+' · '+e.rest+' sec rust</small></div>'}).join("")+'<small>Geen automatisch trainingsmoment. Warming-up/cooling-down zijn niet automatisch als oefeningen opgenomen. Controleer op de dag zelf je herstel en voetbalagenda.</small>'+b(t.savedWorkoutId?"Toegevoegd aan workouts":"Toevoegen aan workouts","coach-save-workout","outline full",'data-id="'+h(t.id)+'" '+(t.savedWorkoutId||desktopCoachBusy?"disabled":""))+'</section>';
 }
+function scrollCoachEnd(){const messages=document.querySelector(".coach-messages");if(messages)messages.scrollTop=messages.scrollHeight}
 function desktopCoachPanel(){
  const s=desktopCoachSession,sharing=s?.status==="connected"&&s.sharing===true,disabled=desktopCoachBusy?"disabled":"",chat=coachChat();
  const connection=privateCoach?b("Verbinding controleren","coach-native-refresh","quiet",disabled):sharing?b("Verbinding verbreken","coach-native-disconnect","quiet",disabled):b(s?.status==="connected"?"Gebruik abonnement toestaan":"Verder met ChatGPT",s?.status==="connected"?"coach-native-reconsent":"coach-native-connect","outline full",disabled);
@@ -144,8 +145,8 @@ function desktopCoachPanel(){
 }
 async function desktopCoachAction(fn){
  if(desktopCoachBusy||!desktopCoach())return;
- desktopCoachBusy=true;desktopCoachError="";if(page==="coach")render();
- try{await fn(desktopCoach())}catch(e){desktopCoachError=e.message||"ChatGPT-actie mislukt."}finally{desktopCoachBusy=false;coachPendingQuestion="";if(page==="coach")render()}
+ desktopCoachBusy=true;desktopCoachError="";if(page==="coach"){render();scrollCoachEnd()}
+ try{await fn(desktopCoach())}catch(e){desktopCoachError=e.message||"ChatGPT-actie mislukt."}finally{desktopCoachBusy=false;coachPendingQuestion="";if(page==="coach"){render();scrollCoachEnd()}}
 }
 async function desktopCoachRefresh(bridge){
  desktopCoachSession=null;desktopCoachModels=[];
@@ -177,13 +178,13 @@ function desktopCoachAsk(){
  if(desktopCoachBusy||!desktopCoachModel||!desktopCoachSession?.sharing)return;
  const question=coachQuestion.trim();if(!question){desktopCoachError="Typ eerst een bericht.";render();return}
  if(!coachConsent()){coachConsentDialog(desktopCoachAsk);return}
- const source=db,model=desktopCoachModel;
+ const source=db,model=desktopCoachModel,consentEpoch=coachConsentEpoch;
  let prompt;try{prompt=coachChatPrompt(db,dateToday(),question)}catch(e){desktopCoachError=e.message;render();return}
  coachPendingQuestion=question;
  void desktopCoachAction(async bridge=>{
   if(!coachConsent())throw Error("Toestemming ingetrokken.");
   const raw=await bridge.ask(model,prompt);
-  if(db!==source||!coachConsent()||storageError||queue?.status.failure)throw Error("Gesprek gewijzigd of toestemming ingetrokken. Antwoord niet opgeslagen.");
+  if(db!==source||coachConsentEpoch!==consentEpoch||!coachConsent()||storageError||queue?.status.failure)throw Error("Gesprek gewijzigd of toestemming ingetrokken. Antwoord niet opgeslagen.");
   const reply=parseCoachChatReply(raw);
   if(coachChatPrompt(db,dateToday(),question)!==prompt)throw Error("Je trainingscontext is gewijzigd. Vraag opnieuw advies.");
   const turn={id:id(),question,...reply,savedWorkoutId:null};
@@ -209,7 +210,10 @@ function coachTile(date){
 }
 function coachView(){
  const date=dateToday(),plan=footballCoachWeek(db,date),current=plan.days[0],r=db.recovery.find(x=>x.date===date);
- return header("Personal Trainer","today")+'<div class="coach-screen stack"><section class="coach-hero"><small>VOETBAL · STRENGTH &amp; CONDITIONING</small><h2>'+h(coachLabels[current.level])+'</h2><p>'+h(current.reason)+'</p><div class="coach-metrics"><div><strong>'+plan.actualMinutes+'</strong><small>sportminuten · 7 dagen</small></div><div><strong>'+plan.workSets+'</strong><small>werksets · 7 dagen</small></div></div>'+b(r?"Herstel bijwerken":"Herstel invullen","recovery","outline full")+'</section>'+(desktopCoach()?desktopCoachPanel():'<section class="manage-card coach-chat"><h2>Vraag je AI-coach</h2><p>Gebruik je ChatGPT-abonnement. Fitness Manager maakt een persoonlijke vraag op basis van je agenda, herstel en feitelijke logs. Er is nog geen directe AI-verbinding.</p><label for="coach-question">Je vraag (optioneel)</label><textarea id="coach-question" maxlength="500" rows="2" placeholder="Bijv. donderdag is afgelast. Kan ik extra kracht doen?">'+h(coachQuestion)+'</textarea>'+b("Bekijk gegevens en kopieer AI-vraag","coach-export","primary full")+'<a class="coach-external" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT '+uiIcon("chevron")+'</a><label for="coach-response">Plak het JSON-antwoord van ChatGPT</label><textarea id="coach-response" rows="4" maxlength="12000" placeholder="Plak hier het antwoord">'+h(coachResponse)+'</textarea>'+b("Beoordeel AI-advies","coach-import","outline full")+'<p class="form-hint" id="coach-status" role="status">'+h(coachStatus)+'</p></section>')+'<section class="manage-card coach-plan"><div class="row between"><h2>Komende 7 dagen</h2>'+b("Agenda","nav","quiet",'data-page="agenda"')+'</div><small>Voetbal staat vast. Fitness is flexibel.</small><div class="coach-week">'+plan.days.map(d=>'<div class="coach-day"><small>'+h(dateLabel(d.date,{weekday:"short",day:"numeric",month:"short"}))+'</small><div><strong>'+h(coachLabels[d.level])+'</strong>'+d.fixed.map(e=>'<small>'+h(e.name||types[e.type])+'</small>').join("")+'<small>'+h(d.reason)+'</small></div></div>').join("")+'</div>'+(current.level==="ready"?b("Lokaal krachtvoorstel","coach-draft","outline full"):"")+'</section><small>Advies is geen medische beoordeling. Geen automatische schemawijzigingen of gegevensoverdracht zonder bevestiging.</small></div>';
+ const hero='<section class="coach-hero"><small>VOETBAL · STRENGTH &amp; CONDITIONING</small><h2>'+h(coachLabels[current.level])+'</h2><p>'+h(current.reason)+'</p><div class="coach-metrics"><div><strong>'+plan.actualMinutes+'</strong><small>sportminuten · 7 dagen</small></div><div><strong>'+plan.workSets+'</strong><small>werksets · 7 dagen</small></div></div>'+b(r?"Herstel bijwerken":"Herstel invullen","recovery","outline full")+'</section>', weekPlan='<section class="manage-card coach-plan"><div class="row between"><h2>Komende 7 dagen</h2>'+b("Agenda","nav","quiet",'data-page="agenda"')+'</div><small>Voetbal staat vast. Fitness is flexibel.</small><div class="coach-week">'+plan.days.map(d=>'<div class="coach-day"><small>'+h(dateLabel(d.date,{weekday:"short",day:"numeric",month:"short"}))+'</small><div><strong>'+h(coachLabels[d.level])+'</strong>'+d.fixed.map(e=>'<small>'+h(e.name||types[e.type])+'</small>').join("")+'<small>'+h(d.reason)+'</small></div></div>').join("")+'</div>'+(current.level==="ready"?b("Lokaal krachtvoorstel","coach-draft","outline full"):"")+'</section>';
+ const handoff='<section class="manage-card coach-chat"><h2>Vraag je AI-coach</h2><p>Gebruik je ChatGPT-abonnement. Fitness Manager maakt een persoonlijke vraag op basis van je agenda, herstel en feitelijke logs. Er is nog geen directe AI-verbinding.</p><label for="coach-question">Je vraag (optioneel)</label><textarea id="coach-question" maxlength="500" rows="2" placeholder="Bijv. donderdag is afgelast. Kan ik extra kracht doen?">'+h(coachQuestion)+'</textarea>'+b("Bekijk gegevens en kopieer AI-vraag","coach-export","primary full")+'<a class="coach-external" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT '+uiIcon("chevron")+'</a><label for="coach-response">Plak het JSON-antwoord van ChatGPT</label><textarea id="coach-response" rows="4" maxlength="12000" placeholder="Plak hier het antwoord">'+h(coachResponse)+'</textarea>'+b("Beoordeel AI-advies","coach-import","outline full")+'<p class="form-hint" id="coach-status" role="status">'+h(coachStatus)+'</p></section>';
+ const direct=!!desktopCoach();
+ return header("Personal Trainer","today")+'<div class="coach-screen stack">'+(direct?desktopCoachPanel()+'<details class="coach-overview manage-card"><summary>Herstel en weekplanning</summary>'+hero+weekPlan+'</details>':hero+handoff+weekPlan)+'<small>Advies is geen medische beoordeling. Geen automatische schemawijzigingen of gegevensoverdracht zonder jouw verzendactie.</small></div>';
 }
 function coachExport(){
  coachQuestion=$("coach-question")?.value||"";
