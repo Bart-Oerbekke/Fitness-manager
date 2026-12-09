@@ -44,7 +44,9 @@ function openDatabase(factory,name){
 // Each operation reads and writes in one transaction; success means transaction complete.
 function atomic(db,mutate){
   return new Promise((resolve,reject)=>{
-    const tx=db.transaction("state","readwrite"),store=tx.objectStore("state"),req=store.get(RECORD);
+    let tx;
+    try{tx=db.transaction("state","readwrite",{durability:"strict"})}catch(e){if(!(e instanceof TypeError))throw e;tx=db.transaction("state","readwrite")}
+    const store=tx.objectStore("state"),req=store.get(RECORD);
     let result,problem;
     req.onsuccess=()=>{try{const change=mutate(req.result);result=change.result;if(change.write)store.put(change.write,RECORD)}catch(e){problem=e;tx.abort()}};
     tx.oncomplete=()=>resolve(result);
@@ -73,22 +75,40 @@ export async function openLocalStore({factory=globalThis.indexedDB,legacyRaw=nul
 }
 // Serialize mutations; do not continue writing after failure or conflict.
 export function createSaveQueue(store,onStatus=()=>{}){
-  let tail=Promise.resolve(),revision=store.revision,pending=0,failure=null;
+  let revision=store.revision,pending=0,failure=null,running=false,waiting=null,flushers=[];
   function status(){onStatus({pending,failure,revision})}
+  function settle(job,ok){pending-=job.resolvers.length;for(const resolve of job.resolvers)resolve(ok)}
+  async function drain(){
+    if(running)return;
+    running=true;
+    try{
+      while(waiting){
+        const job=waiting;waiting=null;
+        let ok=false;
+        if(!failure){try{revision=await store.write(revision,job.payload);ok=true}catch(e){failure=e}}
+        settle(job,ok);
+        status();
+      }
+    }finally{
+      running=false;
+      const done=flushers;flushers=[];for(const resolve of done)resolve();
+    }
+  }
   return {
     enqueue(value){
       if(failure)return Promise.resolve(false);
       let payload;
       try{payload=normalizeState(value)}catch(e){failure=e;status();return Promise.resolve(false)}
-      pending++;status();
-      const task=tail.then(async()=>{
-        if(failure)return false;
-        try{revision=await store.write(revision,payload);return true}catch(e){failure=e;return false}
-      }).finally(()=>{pending--;status()});
-      tail=task.then(()=>{},()=>{});
-      return task;
+      const promise=new Promise(resolve=>{
+        pending++;
+        // Complete cumulative state, not deltas. Only an unstarted snapshot
+        // can be superseded, and its callers wait for the newer commit.
+        if(waiting){waiting.payload=payload;waiting.resolvers.push(resolve)}
+        else waiting={payload,resolvers:[resolve]};
+      });
+      status();void drain();return promise;
     },
-    flush(){return tail},
+    flush(){return running||waiting?new Promise(resolve=>flushers.push(resolve)):Promise.resolve()},
     get status(){return {pending,failure,revision}}
   };
 }

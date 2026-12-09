@@ -2,7 +2,7 @@
 export function createPrivateCoach(location,request=globalThis.fetch){
  if(location.protocol!=="https:"||!location.hostname.endsWith(".ts.net")||!["/app/","/app/index.html"].includes(location.pathname))return null;
  async function call(path,options={}){
-  let response;try{response=await request(path,{...options,cache:"no-store",credentials:"same-origin",redirect:"error",signal:AbortSignal.timeout(135000)})}
+  let response;try{response=await request(path,{...options,cache:"no-store",credentials:"same-origin",redirect:"error",signal:AbortSignal.timeout(path==="/api/status"?15000:path==="/api/models"?35000:135000)})}
   catch{throw Error("Privécoach niet bereikbaar. Controleer Tailscale en je internetverbinding.")}
   if(!response.ok)throw Error(response.status===429?"Coach is bezig of de gebruikslimiet is bereikt. Probeer later opnieuw.":response.status===403?"Geen toegang tot de privécoach. Controleer je Tailscale-account.":"Coach tijdelijk niet beschikbaar. Controleer de VM en ChatGPT-verbinding.");
   try{return await response.json()}catch{throw Error("Ongeldig antwoord van de privécoach.")}

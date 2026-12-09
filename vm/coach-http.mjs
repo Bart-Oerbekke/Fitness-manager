@@ -17,7 +17,8 @@ export function createCoachHttp({client,owner,origin,now=Date.now,appAssets=new 
   res.end(type.startsWith("application/json")?JSON.stringify(value):value);
  }
  async function exclusive(fn){if(busy)fail(429,"Er loopt al een coachverzoek.");busy=true;try{return await fn()}finally{busy=false}}
- async function requireSharing(){const s=await client.getSession();if(s.status!=="connected"||s.sharing!==true)fail(503,"ChatGPT-verbinding niet beschikbaar. Controleer de sessie op de VM.");}
+ async function sharingStatus(){try{const s=await client?.getSession();return s?.status==="connected"&&s.sharing===true}catch{return false}}
+ async function requireSharing(){if(!await sharingStatus())fail(503,"ChatGPT-verbinding niet beschikbaar. Controleer de sessie op de VM.");}
  async function models(){
   await requireSharing();
   if(catalog&&now()-catalog.at<60000)return catalog.models;
@@ -47,8 +48,8 @@ export function createCoachHttp({client,owner,origin,now=Date.now,appAssets=new 
    if(req.method==="GET"&&req.url==="/")return send(res,200,page,"text/html; charset=utf-8");
    if(req.method==="GET"&&req.url==="/coach-test.js")return send(res,200,script,"text/javascript; charset=utf-8");
    if(req.method==="GET"&&req.url==="/api/status"){
-    const s=await exclusive(()=>client.getSession());
-    return send(res,200,{version:"0.2.0",connected:s.status==="connected"&&s.sharing===true});
+    const connected=await exclusive(sharingStatus);
+    return send(res,200,{version:"0.2.0",connected});
    }
    if(req.method==="GET"&&req.url==="/api/models")return send(res,200,{models:await exclusive(models)});
    if(req.method==="POST"&&req.url==="/api/coach"){
@@ -58,7 +59,9 @@ export function createCoachHttp({client,owner,origin,now=Date.now,appAssets=new 
     const result=await exclusive(async()=>{
      attempts=attempts.filter(t=>now()-t<3600000);
      if(attempts.length>=20||(attempts.length&&now()-attempts.at(-1)<5000))fail(429,"Tijdelijke coachlimiet. Probeer later opnieuw.");
+     if(res.destroyed)fail(499,"Verbinding gesloten.");
      if(!(await models()).some(m=>m.slug===x.model))fail(400,"Model niet beschikbaar.");
+     if(res.destroyed)fail(499,"Verbinding gesloten.");
      attempts.push(now());
      const signal=AbortSignal.timeout(120000);
      const cancelled=new AbortController();

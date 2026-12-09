@@ -47,5 +47,10 @@
         }
       ]
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "feature/stability-ux-020": false
+    }
+  }
 }
