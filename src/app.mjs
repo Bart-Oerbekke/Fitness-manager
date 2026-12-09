@@ -579,7 +579,7 @@ async function initUpdates(){
   if(updateSeenController&&current!==updateSeenController){updateMessage="Appversie gewijzigd. Sluit de app na opslaan en open opnieuw.";refreshUpdatePanel()}
   updateSeenController=current;
  });
- try{const reg=await navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"});observeUpdate(reg);updateGate.allow(); // registration checks for a new worker}
+ try{const reg=await navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"});observeUpdate(reg);updateGate.allow();}
  catch{updateMessage="Offline updatefunctie niet beschikbaar.";refreshUpdatePanel()}
 }
 
