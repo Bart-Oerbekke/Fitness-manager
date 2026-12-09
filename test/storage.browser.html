@@ -17,13 +17,14 @@ try{
  a.close();b.close();
  c=await openLocalStore({name,legacyRaw:raw});
  check(c.revision===1&&c.state.events.length===2,'reopen persisted snapshot');
+ const activeCopy=c.state;const q2=createSaveQueue(c);const jobs=[];for(let i=0;i<25;i++){activeCopy.events.push({id:"burst-"+i});jobs.push(q2.enqueue(activeCopy))}check((await Promise.all(jobs)).every(Boolean),"burst persisted");await q2.flush();const rev=q2.status.revision;c.close();c=await openLocalStore({name,legacyRaw:raw});check(c.revision===rev&&c.state.events.length===27,"burst reopen latest");
  const incoming=emptyState();incoming.events=[{id:"imported",type:"football",name:"Restored",date:"2026-11-24",minutes:60}];
- check(await c.restore(1,incoming)===2,"restore transaction");
- check((await c.previous()).payload.events.length===2,"previous snapshot");
- let invalidRestore=false;try{await c.restore(2,{version:2})}catch{invalidRestore=true}check(invalidRestore,"invalid restore accepted");
+ check(await c.restore(rev,incoming)===rev+1,"restore transaction");
+ check((await c.previous()).payload.events.length===27,"previous snapshot");
+ let invalidRestore=false;try{await c.restore(rev+1,{version:2})}catch{invalidRestore=true}check(invalidRestore,"invalid restore accepted");
  c.close();c=await openLocalStore({name,legacyRaw:raw});
- check(c.revision===2&&c.state.events[0].id==="imported","restore reopened");
- check((await c.previous()).payload.events.length===2,"previous snapshot reopened");
+ check(c.revision===rev+1&&c.state.events[0].id==="imported","restore reopened");
+ check((await c.previous()).payload.events.length===27,"previous snapshot reopened");
  c.close();let diverged=false;
  try{await openLocalStore({name,legacyRaw:JSON.stringify(emptyState())})}catch(e){diverged=!!e.recovery}
  check(diverged,'legacy divergence not detected');

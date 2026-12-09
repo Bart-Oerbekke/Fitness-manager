@@ -172,3 +172,6 @@ Reuse coach screen, question/model selection, explicit consent sheet, pending/er
 
 ## Coach dev.5
 Conversation with right-aligned user bubbles, flat readable coach replies, separate workout cards, compact composer, status and retry. Short first-use disclosure, technical prompt collapsed in details, consent revocable in settings. Profile and chat reset explicit, no new navigation tab. Workout add confirmation without scheduling; current local week advice remains. Local history limit visibly disclosed.
+
+## Foundation dev.6
+No redesign. Backup dialog shows current → incoming counts, latest session and active-state warning; recovery archive presents explicit source selection and second confirmation. Settings explains separate origin and private backup content. Existing training input behavior remains; timer stops when screen/background inactive. No changed workout layout.

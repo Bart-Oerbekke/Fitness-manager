@@ -1,13 +1,18 @@
-import {spawn} from 'node:child_process';
+import {spawn,execFileSync} from 'node:child_process';
+import {createServer as createHttpsServer} from 'node:https';
+import {request as httpRequest} from 'node:http';
+import {once} from 'node:events';
+import {createCoachHttp} from '../vm/coach-http.mjs';
+import {loadAppAssets} from '../vm/app-assets.mjs';
 import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
 const dir=await mkdtemp(join(tmpdir(),'fm-chrome-'));
-const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--remote-debugging-port=0','--user-data-dir='+dir,'about:blank'],{stdio:'ignore'});
+const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--remote-debugging-port=0','--ignore-certificate-errors','--no-proxy-server','--host-resolver-rules=MAP foundation-test.ts.net 127.0.0.1','--user-data-dir='+dir,'about:blank'],{stdio:'ignore'});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function wait(fn,label,ms=20000){const end=Date.now()+ms;let last;while(Date.now()<end){try{const v=await fn();if(v)return v}catch(e){last=e}await sleep(150)}throw Error('Timeout: '+label+(last?' '+last.message:''))}
-let ws,originalApp,originalSW;
+let ws,originalApp,originalSW,privateHttp,privateTls;
 try{
  const port=await wait(async()=>Number((await readFile(join(dir,'DevToolsActivePort'),'utf8')).split('\n')[0]),'Chrome debug port');
  const pages=await wait(async()=>{const v=await fetch('http://127.0.0.1:'+port+'/json/list').then(r=>r.json());return v.find(x=>x.type==='page')},'Chrome tab');
@@ -175,14 +180,14 @@ try{
  assert.ok(await evaluate("!!document.querySelector('.cal-shell')"));
  console.log('PASS_AGENDA_ROUTES');
  await click('#nav [data-page="settings"]');
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.5');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.6');
  await click('[data-action="update-check"]');
  assert.ok(await evaluate("document.querySelector('#update-message').textContent.includes('Geen internet')"));
  await cdp('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
  // Change served files in this disposable CI checkout only; restore in finally.
  originalApp=await readFile('src/app.mjs','utf8');originalSW=await readFile('sw.js','utf8');
- await writeFile('src/app.mjs',originalApp.replace('const APP_VERSION="0.20.0-dev.5"','const APP_VERSION="0.20.0-dev.6-test"'));
- await writeFile('sw.js',originalSW.replace('fitness-manager-shell-v35','fitness-manager-shell-v35-ci-update'));
+ await writeFile('src/app.mjs',originalApp.replace('const APP_VERSION="0.20.0-dev.6"','const APP_VERSION="0.20.0-dev.7-test"'));
+ await writeFile('sw.js',originalSW.replace('fitness-manager-shell-v36','fitness-manager-shell-v36-ci-update'));
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-check]:not([disabled])')"),'update check ready');
  await click('[data-action="update-check"]');
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-apply]:not([disabled])')"),'new worker waiting');
@@ -367,7 +372,7 @@ try{
  await click('#nav [data-page="agenda"]');
  assert.ok(await evaluate("document.querySelector('.cal-day-agenda').textContent.includes('Offline test')"));
  await click('#nav [data-page="settings"]');
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.6-test');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.7-test');
  console.log('PASS_APP_UPDATE');
  // Management UI: exercise the archive, resume and history flows before final backup restore.
  await click('#nav [data-page="schemas"]');
@@ -467,6 +472,18 @@ try{
  const imported={version:1,custom:[],workouts:[],programs:[],events:[{id:"restored-test",type:"football",name:"Herstelde activiteit",date,minutes:42}],history:[],active:null,favorites:[],recent:[],recovery:[]};
  await evaluate("(()=>{const f=document.querySelector('#backup-file'),dt=new DataTransfer();dt.items.add(new File(['{'],'bad.json',{type:'application/json'}));f.files=dt.files;f.dispatchEvent(new Event('change',{bubbles:true}))})()");
  await wait(()=>evaluate("document.querySelector('#backup-status')?.textContent.includes('JSON')"),'invalid import rejected');
+ const recoveryArchive={kind:"fitness-manager-recovery",current:imported,stored:existing,legacyRaw:null,reason:"synthetic"};
+ await evaluate("(()=>{const f=document.querySelector('#backup-file'),dt=new DataTransfer();dt.items.add(new File(["+JSON.stringify(JSON.stringify(recoveryArchive))+"],'recovery.json',{type:'application/json'}));f.files=dt.files;f.dispatchEvent(new Event('change',{bubbles:true}))})()");
+ await wait(()=>evaluate("!!document.querySelector('#recovery-choice')"),'recovery candidates shown');
+ assert.equal(await evaluate("document.querySelector('#recovery-choice').value"),'');
+ await evaluate("document.querySelector('#recovery-choice').value='current';document.querySelector('#dialog-form').requestSubmit()");
+ await wait(()=>evaluate("!!document.querySelector('#dialog[open] [name=confirmRestore]')"),'recovery confirmation shown');
+ assert.ok(await evaluate("document.querySelector('.backup-summary').textContent.includes('→')"));
+ await click('#dialog [data-action="dialog-close"]');
+ const stillExisting=await evaluate("(async()=>{const m=await import('/src/storage.mjs'),s=await m.openLocalStore({legacyRaw:localStorage.getItem(m.LEGACY_KEY)});try{return s.state.history.length}finally{s.close()}})()");
+ assert.equal(stillExisting,existing.history.length,'cancelled recovery did not overwrite');
+ console.log('PASS_RECOVERY_SELECTION_CANCEL');
+
  await evaluate("(()=>{const f=document.querySelector('#backup-file'),dt=new DataTransfer();dt.items.add(new File(["+JSON.stringify(JSON.stringify(imported))+"],'valid.json',{type:'application/json'}));f.files=dt.files;f.dispatchEvent(new Event('change',{bubbles:true}))})()");
  await wait(()=>evaluate("!!document.querySelector('#dialog[open] [name=confirmRestore]')"),'import summary shown');
  await evaluate("document.querySelector('[name=confirmRestore]').checked=true");
@@ -580,7 +597,7 @@ try{
  await writeFile('src/app.mjs',originalApp);await writeFile('sw.js',originalSW);
  await cdp('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
  const mockScript=`window.mockCoachCalls=[];window.fmCoach={status:async()=>({status:"connected",sharing:true}),models:async()=>[{slug:"test",displayName:"Synthetic"}],ask:async(model,prompt)=>{window.mockCoachCalls.push({model,prompt});return JSON.stringify({advice:"Voor een geschikte dag, pijnvrij en uitgerust.",workout:{name:"Coach synthetic workout",minutes:60,exercises:[{exerciseId:"squat-jump-benen",sets:3,reps:3,rest:120},{exerciseId:"goblet-squat-dumbbell-benen",sets:3,reps:6,rest:90}]}})}};`;
- await cdp('Page.addScriptToEvaluateOnNewDocument',{source:mockScript});
+ const mockRegistration=await cdp('Page.addScriptToEvaluateOnNewDocument',{source:mockScript});
  await cdp('Page.navigate',{url:'http://127.0.0.1:8000/'});
  await wait(()=>evaluate("!!document.querySelector('.today-shell') && !document.querySelector('#app').inert"),'mock coach isolated app');
  await click('[data-action="coach-open"]');
@@ -625,7 +642,45 @@ try{
  assert.equal(await evaluate("document.querySelector('#dialog').open&&window.mockCoachCalls.length===0"),true);
  await click('#dialog [data-action="dialog-close"]');
  console.log('PASS_COACH_CHAT_CONSENT_PROFILE_SAVE_RELOAD');
+
+ // Actual HTTPS /app/ transport (not window.fmCoach), local-only synthetic
+ // Tailscale proxy with test cert and no SDK/provider calls.
+ await cdp('Page.removeScriptToEvaluateOnNewDocument',{identifier:mockRegistration.identifier});
+ const keyPath=join(dir,'private-test.key'),certPath=join(dir,'private-test.crt');
+ execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',keyPath,'-out',certPath,'-days','1','-subj','/CN=foundation-test.ts.net'],{stdio:'ignore'});
+ privateHttp=createCoachHttp({client:null,owner:'test@example.test',origin:'https://foundation-test.ts.net',appAssets:loadAppAssets(new URL('../',import.meta.url))});
+ privateHttp.listen(0,'127.0.0.1');await once(privateHttp,'listening');
+ privateTls=createHttpsServer({key:await readFile(keyPath),cert:await readFile(certPath)},(req,res)=>{
+  const headers={...req.headers,'tailscale-user-login':'test@example.test'};
+  if(headers.origin==='https://foundation-test.ts.net:'+privateTls.address().port)headers.origin='https://foundation-test.ts.net';
+  const upstream=httpRequest({host:'127.0.0.1',port:privateHttp.address().port,path:req.url,method:req.method,headers},r=>{res.writeHead(r.statusCode,r.headers);r.pipe(res)});
+  upstream.on('error',()=>{if(!res.headersSent)res.writeHead(502);res.end()});req.pipe(upstream);
+ });
+ privateTls.listen(0,'127.0.0.1');await once(privateTls,'listening');
+ const privateUrl='https://foundation-test.ts.net:'+privateTls.address().port+'/app/';
+ await cdp('Page.navigate',{url:privateUrl});
+ await wait(()=>evaluate("location.hostname==='foundation-test.ts.net' && !!document.querySelector('.today-shell') && !window.fmCoach"),'private PWA boot without SDK');
+ await wait(()=>evaluate("!!navigator.serviceWorker.controller"),'private PWA worker installed',45000);
+ assert.ok(await evaluate("navigator.serviceWorker.controller.scriptURL.endsWith('/app/sw.js')"));
+ await click('[data-action="coach-open"]');
+ await wait(()=>evaluate("document.querySelector('.coach-conversation')?.textContent.includes('Niet verbonden') && !document.querySelector('[data-action=coach-native-refresh]').disabled"),'private no AI remains usable');
+ await click('#nav [data-page="settings"]');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.6');
+ assert.ok(await evaluate("!document.querySelector('#update-message').textContent.includes('Desktopversie')"));
+ await cdp('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+ await reloadOffline('private PWA offline reload');
+ await click('#nav [data-page="settings"]');
+ await evaluate("document.querySelector('.settings-details').open=true");
+ await click('[data-action="demo-workout"]');
+ await click('[data-action="start"]');
+ await evaluate("(()=>{const e=document.querySelector('.workout-page:not([hidden]) input[data-field=reps]');e.value='7';e.dispatchEvent(new Event('input',{bubbles:true}))})()");
+ await wait(()=>evaluate("!document.querySelector('#storage-status').textContent.includes('Lokaal opslaan')"),'private offline workout committed');
+ await reloadOffline('private active workout survived reload');
+ await click('[data-action="resume"]');
+ assert.equal(await evaluate("document.querySelector('.workout-page:not([hidden]) input[data-field=reps]').value"),'7');
+ console.log('PASS_PRIVATE_PWA_OFFLINE_ACTIVE_WITHOUT_AI');
 }finally{
  if(originalApp!==undefined)await writeFile('src/app.mjs',originalApp);if(originalSW!==undefined)await writeFile('sw.js',originalSW);
+ privateTls?.closeAllConnections();privateTls?.close();privateHttp?.closeAllConnections();privateHttp?.close();
  ws?.close();chrome.kill();await sleep(300);await rm(dir,{recursive:true,force:true,maxRetries:3,retryDelay:200});
 }

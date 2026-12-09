@@ -129,3 +129,6 @@ Owner-only full PWA at /app/ on existing VM. Explicit per-question context previ
 
 ## Coach 0.20.0-dev.5
 Private/mobile and connected desktop chat with last 30 local question/answer pairs, last 6 pairs sent for follow-up, editable sports profile (goals, level, gym/team days, equipment, duration), explicit revocable context consent independent of OAuth. No automatic requests. Future conditional workout templates allowed with missing data, no actual readiness clearance, no automatic scheduling. Approved validated library-based workouts saved directly. Existing public handoff retained.
+
+## Foundation 0.20.0-dev.6
+Retain current PWA, all workout flows and private AI security. Core app must install offline in actual private HTTPS scope even without a usable AI session. Bound pending cumulative saves without false success, compare import counts and require explicit choice/confirmation for recovery archives. No automatic import, sync, schema-version change, new service or native migration. Reduce foreground timers and redundant automatic network checks; preserve all offline exercise media.

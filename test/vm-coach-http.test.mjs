@@ -50,3 +50,18 @@ test("private app assets have the same owner boundary and no arbitrary files",as
  assert.equal((await f.get("/app/sw.js")).status,200);
  for(const p of ["/app/.git/config","/app/vm/coach-server.mjs","/app/%2e%2e/vm/setup.mjs","/app/src/private-coach.mjs?arbitrary"])assert.equal((await f.get(p)).status,404);
 });
+
+test("private app remains available without SDK or a connected session; API stays closed",async()=>{
+ for(const client of [null,{getSession:async()=>{throw Error("secret")}}]){
+  const server=createCoachHttp({client,owner,origin,appAssets:new Map([["/app/",{data:Buffer.from("private offline shell"),type:"text/html; charset=utf-8"}]])});
+  server.listen(0,"127.0.0.1");await once(server,"listening");
+  try{
+   const url="http://127.0.0.1:"+server.address().port,headers={"tailscale-user-login":owner};
+   assert.equal((await fetch(url+"/app/")).status,403);
+   assert.equal(await (await fetch(url+"/app/",{headers})).text(),"private offline shell");
+   assert.deepEqual(await (await fetch(url+"/api/status",{headers})).json(),{version:"0.2.0",connected:false});
+   assert.equal((await fetch(url+"/api/models",{headers})).status,503);
+   assert.equal((await fetch(url+"/api/coach",{method:"POST",headers:{...headers,origin,"content-type":"application/json","x-fm-request":"coach-v1"},body:JSON.stringify(valid)})).status,503);
+  }finally{server.closeAllConnections();server.close()}
+ }
+});

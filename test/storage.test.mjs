@@ -12,3 +12,25 @@ test("legacy snapshots get an empty recovery list; existing check-ins survive",(
 import {parseBackup,restoreRecord} from '../src/storage.mjs';
 test("backup validation accepts old exports and rejects invalid dates and injection",()=>{const s=emptyState();delete s.recovery;assert.deepEqual(parseBackup(JSON.stringify(s)).recovery,[]);s.events=[{id:"event-1",type:"football",name:"Test",date:"2026-11-24",minutes:90}];assert.equal(parseBackup(JSON.stringify(s)).events.length,1);s.events[0].date="2026-02-30";assert.throws(()=>parseBackup(JSON.stringify(s)));s.events[0].date="2026-11-24";s.events[0].id='x" onclick="alert(1)';assert.throws(()=>parseBackup(JSON.stringify(s)));assert.throws(()=>parseBackup('{"__proto__":{}}'));assert.throws(()=>parseBackup('{"kind":"fitness-manager-recovery"}'))});
 test("restore keeps previous snapshot and checks revision, preserves legacy",()=>{const r=initialRecord(null),s=emptyState();s.events=[{id:"e",name:"Test",type:"football",date:"2026-11-24",minutes:90}];const next=restoreRecord(r,0,s);assert.equal(next.revision,1);assert.deepEqual(next.restoreBackup,r.payload);assert.equal(next.legacyRaw,null);assert.equal(next.payload.events.length,1);assert.throws(()=>restoreRecord(r,1,s),{code:"CONFLICT"});assert.equal(r.payload.events.length,0)});
+
+test("burst of 100 cumulative saves holds first plus latest, acknowledgements follow durable commit",async()=>{
+ let row=initialRecord(null),release;const gate=new Promise(r=>release=r),seen=[];
+ const q=createSaveQueue({revision:0,async write(rev,payload){seen.push(payload.events.length);if(seen.length===1)await gate;row=nextRecord(row,rev,payload);return row.revision}});
+ const state=emptyState(),promises=[];
+ for(let i=0;i<100;i++){state.events.push({id:"e-"+i});promises.push(q.enqueue(state))}
+ let flushed=false;q.flush().then(()=>flushed=true);
+ await Promise.resolve();assert.equal(flushed,false);assert.equal(seen.length,1);assert.equal(q.status.pending,100);
+ release();assert.ok((await Promise.all(promises)).every(Boolean));await q.flush();
+ assert.deepEqual(seen,[1,100]);assert.equal(row.payload.events.length,100);assert.equal(q.status.pending,0);assert.equal(row.revision,2);
+ console.log("FM_QUEUE_METRICS "+JSON.stringify({enqueues:100,commits:seen.length,avoided:100-seen.length}));
+});
+test("coalesced pending snapshots do not report success after quota/conflict failure",async()=>{
+ let calls=0,release;const gate=new Promise(r=>release=r);
+ const q=createSaveQueue({revision:0,async write(){calls++;await gate;throw Object.assign(Error("conflict"),{code:"CONFLICT"})}});
+ const promises=Array.from({length:20},()=>q.enqueue(emptyState()));release();
+ assert.ok((await Promise.all(promises)).every(v=>v===false));await q.flush();assert.equal(calls,1);assert.equal(q.status.pending,0);assert.equal(q.status.failure.code,"CONFLICT");
+});
+test("active workout is not replaced by a restore even with matching revision",()=>{
+ const row=initialRecord(null);row.payload.active={id:"active",exercises:[]};
+ assert.throws(()=>restoreRecord(row,0,emptyState()),/actieve training/);assert.equal(row.payload.active.id,"active");
+});
