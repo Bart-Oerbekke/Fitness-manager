@@ -187,7 +187,7 @@ try{
  // Change served files in this disposable CI checkout only; restore in finally.
  originalApp=await readFile('src/app.mjs','utf8');originalSW=await readFile('sw.js','utf8');
  await writeFile('src/app.mjs',originalApp.replace('const APP_VERSION="0.20.0-dev.6"','const APP_VERSION="0.20.0-dev.7-test"'));
- await writeFile('sw.js',originalSW.replace('fitness-manager-shell-v36','fitness-manager-shell-v36-ci-update'));
+ await writeFile('sw.js',originalSW.replace('fitness-manager-shell-v37','fitness-manager-shell-v37-ci-update'));
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-check]:not([disabled])')"),'update check ready');
  await click('[data-action="update-check"]');
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-apply]:not([disabled])')"),'new worker waiting');
@@ -648,9 +648,11 @@ try{
  await cdp('Page.removeScriptToEvaluateOnNewDocument',{identifier:mockRegistration.identifier});
  const keyPath=join(dir,'private-test.key'),certPath=join(dir,'private-test.crt');
  execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',keyPath,'-out',certPath,'-days','1','-subj','/CN=foundation-test.ts.net'],{stdio:'ignore'});
- privateHttp=createCoachHttp({client:null,owner:'test@example.test',origin:'https://foundation-test.ts.net',appAssets:loadAppAssets(new URL('../',import.meta.url))});
+ const builtAssets=loadAppAssets();let mediaRequests=0,mediaBytes=0;
+ privateHttp=createCoachHttp({client:null,owner:'test@example.test',origin:'https://foundation-test.ts.net',appAssets:builtAssets});
  privateHttp.listen(0,'127.0.0.1');await once(privateHttp,'listening');
  privateTls=createHttpsServer({key:await readFile(keyPath),cert:await readFile(certPath)},(req,res)=>{
+  if(req.url.startsWith('/app/media/exercises/')&&req.url.endsWith('.png')){mediaRequests++;mediaBytes+=builtAssets.get(req.url)?.data.length||0}
   const headers={...req.headers,'tailscale-user-login':'test@example.test'};
   if(headers.origin==='https://foundation-test.ts.net:'+privateTls.address().port)headers.origin='https://foundation-test.ts.net';
   const upstream=httpRequest({host:'127.0.0.1',port:privateHttp.address().port,path:req.url,method:req.method,headers},r=>{res.writeHead(r.statusCode,r.headers);r.pipe(res)});
@@ -667,6 +669,30 @@ try{
  await click('#nav [data-page="settings"]');
  assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.6');
  assert.ok(await evaluate("!document.querySelector('#update-message').textContent.includes('Desktopversie')"));
+ // Update the disposable served build. One media file deliberately changes,
+ // with its new hash, so unchanged images must be copied but that file fetched.
+ const firstMediaCount=mediaRequests,firstMediaBytes=mediaBytes;
+ assert.ok(firstMediaCount>50&&firstMediaBytes>0);
+ const changedPath=[...builtAssets.keys()].find(p=>p.endsWith('.png'));
+ const changedAsset=builtAssets.get(changedPath);
+ const changed=Buffer.concat([changedAsset.data,Buffer.from('synthetic-test-change')]);
+ const {createHash}=await import('node:crypto');
+ const oldHash=createHash('sha256').update(changedAsset.data).digest('hex'),newHash=createHash('sha256').update(changed).digest('hex');
+ builtAssets.set(changedPath,{...changedAsset,data:changed});
+ const worker=builtAssets.get('/app/sw.js'),appAsset=builtAssets.get('/app/src/app.mjs');
+ const updatedWorker=worker.data.toString().replace('fitness-manager-shell-v37','fitness-manager-shell-v37-private-ci-update').replace(oldHash,newHash);
+ assert.ok(updatedWorker.includes(newHash));
+ builtAssets.set('/app/sw.js',{...worker,data:Buffer.from(updatedWorker)});
+ builtAssets.set('/app/src/app.mjs',{...appAsset,data:Buffer.from(appAsset.data.toString().replace('const APP_VERSION="0.20.0-dev.6"','const APP_VERSION="0.20.0-dev.6-private-test"'))});
+ await click('[data-action="update-check"]');
+ await wait(()=>evaluate("!!document.querySelector('[data-action=update-apply]:not([disabled])')"),'private worker update with media reuse',45000);
+ assert.equal(mediaRequests-firstMediaCount,1,'only changed illustration downloaded');
+ assert.equal(mediaBytes-firstMediaBytes,changed.length);
+ console.log('FM_MEDIA_METRICS '+JSON.stringify({initialImages:firstMediaCount,initialImageBytes:firstMediaBytes,updateImages:mediaRequests-firstMediaCount,updateImageBytes:mediaBytes-firstMediaBytes}));
+ await click('[data-action="update-apply"]');
+ await wait(()=>evaluate("!!document.querySelector('.today-shell') && !document.querySelector('#app').inert"),'private update applied');
+ await click('#nav [data-page="settings"]');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.6-private-test');
  await cdp('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
  await reloadOffline('private PWA offline reload');
  await click('#nav [data-page="settings"]');
