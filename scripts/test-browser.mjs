@@ -108,6 +108,14 @@ try{
  assert.ok(await evaluate("document.querySelector('.agenda-toolbar .period-label strong').textContent.length>0"));
  await click('[data-action="cal-mode"][data-mode="week"]');
  await reviewLayout('Agenda week','.cal-week-list');
+ // Wide-screen layout is verified in Chromium, then restore mobile metrics.
+ for(const width of [1024,1280,1600]){
+  await cdp('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+  const result=await evaluate("(()=>{const n=document.querySelector('#nav'),a=document.querySelector('#app'),w=document.querySelector('.cal-week-list'),r=n.getBoundingClientRect();return {width:innerWidth,sidebar:getComputedStyle(n).flexDirection,navWidth:r.width,contentLeft:a.getBoundingClientRect().left,columns:getComputedStyle(w).gridTemplateColumns.split(' ').length,days:w.children.length,overflow:document.documentElement.scrollWidth>innerWidth+1}})()");
+  assert.equal(result.sidebar,'column');assert.equal(result.navWidth,224);assert.ok(result.contentLeft>=224);assert.equal(result.columns,width>=1450?7:3);assert.equal(result.days,7);assert.equal(result.overflow,false);
+ }
+ console.log('PASS_DESKTOP_WEEK_SIDEBAR');
+ await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  await click('[data-action="cal-mode"][data-mode="month"]');
  assert.equal(await evaluate("document.querySelectorAll('.dashboard').length"),0);
  assert.equal(await evaluate("document.querySelector('#nav [aria-current=page]').dataset.page"),'agenda');
@@ -214,7 +222,7 @@ try{
  // Change served files in this disposable CI checkout only; restore in finally.
  originalApp=await readFile('src/app.mjs','utf8');originalSW=await readFile('sw.js','utf8');
  await writeFile('src/app.mjs',originalApp.replace('const APP_VERSION="0.20.0-dev.8-preview.1"','const APP_VERSION="0.20.0-dev.8-preview.2-test"'));
- await writeFile('sw.js',originalSW.replace('fitness-manager-shell-v39','fitness-manager-shell-v39-ci-update'));
+ await writeFile('sw.js',originalSW.replace('fitness-manager-shell-v40','fitness-manager-shell-v40-ci-update'));
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-check]:not([disabled])')"),'update check ready');
  await click('[data-action="update-check"]');
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-apply]:not([disabled])')"),'new worker waiting');
@@ -320,6 +328,12 @@ try{
  assert.equal(await evaluate("document.querySelectorAll('.set').length"),1);
  await click('[data-action="workout-edit"]');
  await reviewLayout('Workout-builder','#builder-form');
+ await cdp('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false});
+ assert.equal(await evaluate("getComputedStyle(document.querySelector('.workout-page:not([hidden])')).gridTemplateColumns.split(' ').length"),2);
+ assert.equal(await evaluate("getComputedStyle(document.querySelector('.builder-dock')).position"),'sticky');
+ assert.equal(await evaluate("document.documentElement.scrollWidth>innerWidth+1"),false);
+ console.log('PASS_DESKTOP_BUILDER');
+ await cdp('Emulation.setDeviceMetricsOverride',{width:430,height:844,deviceScaleFactor:1,mobile:true});
  assert.equal(await evaluate("document.querySelectorAll('.builder-card .head,.builder-card [data-action=exercise-remove]').length"),0);
  await click('[data-action="builder-exercise-menu"]');
  assert.ok(await evaluate("document.querySelector('#dialog [data-action=exercise-remove]')&&document.querySelector('#dialog [data-action=builder-copy]')&&document.querySelector('#dialog [data-action=exercise-up]').disabled"));
@@ -716,7 +730,7 @@ try{
  const oldHash=createHash('sha256').update(changedAsset.data).digest('hex'),newHash=createHash('sha256').update(changed).digest('hex');
  builtAssets.set(changedPath,{...changedAsset,data:changed});
  const worker=builtAssets.get('/app/sw.js'),appAsset=builtAssets.get('/app/src/app.mjs');
- const updatedWorker=worker.data.toString().replace('fitness-manager-shell-v39','fitness-manager-shell-v39-private-ci-update').replace(oldHash,newHash);
+ const updatedWorker=worker.data.toString().replace('fitness-manager-shell-v40','fitness-manager-shell-v40-private-ci-update').replace(oldHash,newHash);
  assert.ok(updatedWorker.includes(newHash));
  builtAssets.set('/app/sw.js',{...worker,data:Buffer.from(updatedWorker)});
  builtAssets.set('/app/src/app.mjs',{...appAsset,data:Buffer.from(appAsset.data.toString().replace('const APP_VERSION="0.20.0-dev.8-preview.1"','const APP_VERSION="0.20.0-dev.8-preview.1-private-test"'))});

@@ -705,7 +705,7 @@ nav.navvisible{background:#fafafa;border-color:#d7d7d9;max-width:540px;margin:au
 .filter-count{color:#fff}.card{background:#f0f0f1}.coach-hero{background:#f0f0f1}.coach-error{border-left-color:#a96b2c}
 
 /* dev.8 preview: wide-screen workspace only. Mobile layout stays unchanged. */
-@media (min-width: 1000px) and (hover: hover) and (pointer: fine) {
+@media (min-width: 1000px) {
   body{background:#f8f9fc}
   main#app{max-width:1180px;padding:24px 32px 100px;margin-inline:auto;min-width:0}
   body:has(nav.navvisible) main#app{margin-left:224px;margin-right:0;max-width:1600px}
@@ -744,7 +744,7 @@ nav.navvisible{background:#fafafa;border-color:#d7d7d9;max-width:540px;margin:au
   #app[data-view="settings"] .settings-stack{max-width:850px;margin-inline:auto}
   #app[data-view="training"],#app[data-view="preview"]{max-width:680px}
 }
-@media (min-width: 1450px) and (hover: hover) and (pointer: fine) {
+@media (min-width: 1450px) {
   .cal-shell .cal-week-list{grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
   .cal-shell .cal-week-day{min-height:300px;padding:7px}
 }
