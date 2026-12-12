@@ -181,3 +181,6 @@ Dark/orange identity unchanged. More deliberate Today heading/priority, existing
 
 ## dev.7.1 user reference
 Replaces dark/orange visual direction with minimal white (#fafafa), gray (#efeff0), black typography and blue (#265cde); muted teal reserved for success/semantic states. No gradients or images on Today; reference spacing, rounded training card, circular weekly icons and bordered coach card. Actual calendar data replaces screenshot example. Preserve extra functions with collapsed More Today; Settings icon in Training/Coach instead of bottom tab. Do not reproduce ChatGPT chrome. Rest of app recolored with semantic contrast, existing structure retained. Visual match requires physical iPhone review.
+
+## Desktop dev.8 preview
+Desktop mouse/trackpad screens from 1000px: fixed white sidebar, wide canvas, two-column Today and builder, larger month cells, week cards (seven columns at 1450px). Reuse all existing controls and semantic colors. iPhone/touch layout unchanged. No claim of visual approval; validate desktop sizes and focus before installation.

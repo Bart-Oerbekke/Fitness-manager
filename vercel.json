@@ -50,7 +50,8 @@
   ],
   "git": {
     "deploymentEnabled": {
-      "feature/stability-ux-020": false
+      "feature/stability-ux-020": false,
+      "feature/desktop-sync-020": false
     }
   }
 }

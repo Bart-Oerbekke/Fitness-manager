@@ -138,3 +138,6 @@ Preserve dev.6 data, offline and private security. Today prioritizes resume/next
 
 ## 0.20.0-dev.7.1 reference design
 User screenshot is the authoritative Today design: white/neutral gray, blue primary action, date/title, one planned/active training card, seven-day agenda strip and minimal Personal Trainer card. No decorative images, no invented workouts or recovery claims. Other dashboard features remain available under More Today; exercise instruction images remain in library. Five tabs Vandaag, Planning, Training, Progressie, Coach; Settings accessible through Training and Coach. Existing data/security/offline contracts unchanged.
+
+## Desktop & Sync dev.8 (staged)
+One private app, laptop planning/management and unchanged mobile training UI. Desktop sidebar, wide calendar, multi-column builder; drag-and-drop must retain existing accessible move path. Shared training data on bart-ai only after explicit setup, offline local logging and durable reconnect; never overwrite competing revisions without review. Keep coach chat/profile and consent local until separately designed. Stage 1 is layout and isolated storage prototype only; no automatic synchronization yet.

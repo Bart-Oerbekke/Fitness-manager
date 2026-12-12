@@ -548,7 +548,7 @@ function refreshProgressRegion(selector,markup,action,attribute,value){
  if(Math.abs(window.scrollY-y)>1)window.scrollTo(0,y);
 }
 
-const APP_VERSION="0.20.0-dev.7.1";
+const APP_VERSION="0.20.0-dev.8-preview.1";
 let updateRegistration=null,updateMessage="Nog niet gecontroleerd",updateBusy=false,updateApplying=false,updateSeenController=null;
 function updateBlocked(){return restoreBusy||desktopCoachBusy||!booted||!!db.active||!!storageError||!!queue?.status.failure||$("dialog").open||page!=="settings"}
 function updatePanel(){

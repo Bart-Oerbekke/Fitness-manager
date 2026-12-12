@@ -703,3 +703,48 @@ nav.navvisible{background:#fafafa;border-color:#d7d7d9;max-width:540px;margin:au
 /* Light surface tokens used by the existing workout and settings UI. */
 :root{--surface:#fff;--surface-1:#f0f0f1;--surface-2:#fff;--stroke:#dedfe2}
 .filter-count{color:#fff}.card{background:#f0f0f1}.coach-hero{background:#f0f0f1}.coach-error{border-left-color:#a96b2c}
+
+/* dev.8 preview: wide-screen workspace only. Mobile layout stays unchanged. */
+@media (min-width: 1000px) and (hover: hover) and (pointer: fine) {
+  body{background:#f8f9fc}
+  main#app{max-width:1180px;padding:24px 32px 100px;margin-inline:auto;min-width:0}
+  body:has(nav.navvisible) main#app{margin-left:224px;margin-right:0;max-width:1600px}
+  nav#nav.navvisible{inset:0 auto 0 0;width:224px;max-width:none;margin:0;padding:24px 14px;
+    flex-direction:column;align-items:stretch;justify-content:flex-start;gap:6px;border:0;border-right:1px solid #e0e5ee;background:#fff;overflow-y:auto}
+  nav#nav.navvisible::before{content:"Fitness Manager";font-weight:750;font-size:19px;letter-spacing:-.6px;color:#17233d;padding:12px 10px 24px}
+  nav#nav.navvisible button{flex:none;max-width:none;width:100%;min-height:48px;display:flex;flex-direction:row;justify-content:flex-start;gap:12px;padding:10px 12px;font-size:14px;text-align:left;color:#536176}
+  nav#nav.navvisible button.active{background:#edf3ff;color:var(--orange)}
+  nav#nav.navvisible button.active::before{display:none}
+  #app[data-view="today"]{padding:32px 40px 72px}
+  .reference-today .dashboard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+  .reference-today .reference-training{grid-row:span 2}
+  .reference-today .reference-more{grid-column:1/-1}
+  .reference-today .reference-coach p{font-size:16px}
+  .cal-shell{width:100%;max-width:none}
+  .cal-shell .cal-grid{border-radius:14px}
+  .cal-shell .cal-cell{min-height:108px;padding:9px;gap:6px;font-size:13px}
+  .cal-shell .cal-weekday{padding:12px 4px;font-size:12px}
+  .cal-shell .cal-pill{font-size:11px;line-height:1.35}
+  .cal-shell .cal-week-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;border:0}
+  .cal-shell .cal-week-day{display:grid;grid-template-columns:minmax(0,1fr) 44px;grid-template-rows:auto 1fr;gap:6px;padding:10px;background:#fff;border:1px solid #e0e5ee;border-radius:12px;min-height:180px;min-width:0}
+  .cal-shell .cal-day-number{grid-column:1;grid-row:1;flex-direction:row;justify-content:flex-start;gap:6px;padding:3px 6px}
+  .cal-shell .cal-week-day .cal-day-add{grid-column:2;grid-row:1}
+  .cal-shell .cal-week-items{grid-column:1/-1;grid-row:2;min-width:0}
+  .cal-shell .cal-entry{display:flex;flex-wrap:wrap;gap:0}
+  .cal-shell .cal-entry-main{flex:1 1 100%;min-width:0}
+  .cal-shell .cal-entry-name,.cal-shell .cal-entry-meta{white-space:normal;overflow-wrap:anywhere}
+  .cal-shell .cal-more{margin-left:auto;font-size:12px;min-height:36px;padding:4px 8px}
+  .cal-shell .week-stats{margin-top:20px;padding:18px;background:#fff;border:1px solid #e0e5ee;border-radius:12px}
+  #app[data-view="builder"] .workout-page.stack:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px}
+  #app[data-view="builder"] .builder-page-heading{grid-column:1/-1}
+  #app[data-view="builder"] .builder-card{min-width:0;margin:0}
+  #app[data-view="builder"] .builder-dock{position:sticky;bottom:0;left:auto;transform:none;width:100%;max-width:none;min-height:60px;border-radius:12px;border:1px solid #e0e5ee;grid-template-columns:180px 180px;justify-content:end;padding:8px 12px}
+  #app[data-view="builder"] .builder-dock.typing{display:grid}
+  #app[data-view="coach"] .coach-screen{max-width:900px;margin-inline:auto}
+  #app[data-view="settings"] .settings-stack{max-width:850px;margin-inline:auto}
+  #app[data-view="training"],#app[data-view="preview"]{max-width:680px}
+}
+@media (min-width: 1450px) and (hover: hover) and (pointer: fine) {
+  .cal-shell .cal-week-list{grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+  .cal-shell .cal-week-day{min-height:300px;padding:7px}
+}
