@@ -178,3 +178,6 @@ No redesign. Backup dialog shows current → incoming counts, latest session and
 
 ## iPhone Experience dev.7
 Dark/orange identity unchanged. More deliberate Today heading/priority, existing five-tab navigation with restrained translucent surface (fallback opaque), visible active indication, clear keyboard focus, 44px confirmation targets and aligned consent labels. No blur over scrolling content or training controls. Chat send icon has accessible name; loading/error/connection states and reopen at latest message. Respect reduced motion, pinch zoom and native text input. Keep active workout layout. No genuine native iOS components claimed.
+
+## dev.7.1 user reference
+Replaces dark/orange visual direction with minimal white (#fafafa), gray (#efeff0), black typography and blue (#265cde); muted teal reserved for success/semantic states. No gradients or images on Today; reference spacing, rounded training card, circular weekly icons and bordered coach card. Actual calendar data replaces screenshot example. Preserve extra functions with collapsed More Today; Settings icon in Training/Coach instead of bottom tab. Do not reproduce ChatGPT chrome. Rest of app recolored with semantic contrast, existing structure retained. Visual match requires physical iPhone review.

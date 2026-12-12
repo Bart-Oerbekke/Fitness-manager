@@ -110,3 +110,6 @@ Foundation media optimization: production build hashes all shell bytes for cache
 
 ## iPhone Experience dev.7
 UI-only iphone-ux.mjs with pure keyboard/motion/summary helpers, existing visualViewport integration, best-effort focus restoration after dialogs and bounded animations. SW v38 and build allowlist retain verified media reuse. Existing storage/coach API/consent/update guards untouched. Branch Vercel deployment disabled as before. No data migration. Physical iOS Safari keyboard and VoiceOver, visual polish and haptics require device validation.
+
+## dev.7.1
+UI-only route labels and Today structure, actual date/agenda/core coach reused. No new dependencies, storage/schema/API changes, external images or network services. SW v39; manifest theme changed only, existing origin/ID/scope preserved. Branch deployment remains disabled. Browser navigation tests updated for Settings via Training and new week strip; preserve old regression assertions where behavior unchanged.

@@ -135,3 +135,6 @@ Retain current PWA, all workout flows and private AI security. Core app must ins
 
 ## iPhone Experience 0.20.0-dev.7
 Preserve dev.6 data, offline and private security. Today prioritizes resume/next activity then recovery and coach. Current active set counts, compact chat composer, accessible status, shorter navigation fades, same-tab scroll-to-top, keyboard-aware nav, readable confirmation sheets. No native Liquid Glass or guaranteed haptics in PWA; existing vibration only where supported. No new dependencies or data format.
+
+## 0.20.0-dev.7.1 reference design
+User screenshot is the authoritative Today design: white/neutral gray, blue primary action, date/title, one planned/active training card, seven-day agenda strip and minimal Personal Trainer card. No decorative images, no invented workouts or recovery claims. Other dashboard features remain available under More Today; exercise instruction images remain in library. Five tabs Vandaag, Planning, Training, Progressie, Coach; Settings accessible through Training and Coach. Existing data/security/offline contracts unchanged.

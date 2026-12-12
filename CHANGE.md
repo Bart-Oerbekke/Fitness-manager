@@ -270,3 +270,6 @@ Base b8ecee4aeb6ad900850b21f9f0ccfc277c01adf8; user reported 31/31 dev.6 practic
 Dev.7 review follow-up: weekly sport totals also text-labelled (not color only), focusable page headings and compact coach controls, added browser assertions for Today order, same-tab DOM preservation, named 44px send target and dialog focus return. Synthetic Chromium only; no physical visual inspection.
 
 Dev.7 first CI 48949856128: 91/91 unit tests and build passed; browser checks passed up to new focus-return assertion. Programmatic/touch activation can open a sheet without moving focus to its button; capture the actual action trigger during dispatch and restore it only when appropriate. Keep assertion, rerun full suite. No release before green CI.
+
+## 0.20.0-dev.7.1 — reference design revision
+Base 87fe66472ce9c12d14c11ca5724b6a1d540de175, dev.7 CI passed but not installed. User supplied screenshot IMG_6753.jpeg, rejects decorative photos and dark/orange. Implement white/blue reference home with actual data, no images, date/title/card/week/coach order. Keep former Today extras collapsed and Settings through Training/Coach; this is a deliberate functional deviation from static screenshot to avoid losing functions. Recolor existing screens, preserve app identity and data, no publication or main merge. Selfreview and CI pending, no pixel-perfect or physical iPhone claim.
