@@ -273,3 +273,5 @@ Dev.7 first CI 48949856128: 91/91 unit tests and build passed; browser checks pa
 
 ## 0.20.0-dev.7.1 — reference design revision
 Base 87fe66472ce9c12d14c11ca5724b6a1d540de175, dev.7 CI passed but not installed. User supplied screenshot IMG_6753.jpeg, rejects decorative photos and dark/orange. Implement white/blue reference home with actual data, no images, date/title/card/week/coach order. Keep former Today extras collapsed and Settings through Training/Coach; this is a deliberate functional deviation from static screenshot to avoid losing functions. Recolor existing screens, preserve app identity and data, no publication or main merge. Selfreview and CI pending, no pixel-perfect or physical iPhone claim.
+
+Reference review: retain collapsed extras across same-view renders, Settings back to originating tab, use actual following-day activity rather than a second coaching calculation. Light surface token cleanup, browser assertion of five exact tab labels, Coach shortcut and retained recovery controls.

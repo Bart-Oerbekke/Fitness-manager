@@ -699,3 +699,7 @@ nav.navvisible{background:#fafafa;border-color:#d7d7d9;max-width:540px;margin:au
 .reference-more[open]{display:grid;gap:12px}
 .reference-more[open]>section,.reference-more[open]>div{margin-bottom:9px}
 @media(max-width:360px){#app[data-view="today"]{padding-inline:12px}.reference-today .reference-training h2{font-size:20px}.reference-meta{font-size:14px}.reference-week-dot{width:32px;height:32px}.navvisible button{font-size:11px}}
+
+/* Light surface tokens used by the existing workout and settings UI. */
+:root{--surface:#fff;--surface-1:#f0f0f1;--surface-2:#fff;--stroke:#dedfe2}
+.filter-count{color:#fff}.card{background:#f0f0f1}.coach-hero{background:#f0f0f1}.coach-error{border-left-color:#a96b2c}

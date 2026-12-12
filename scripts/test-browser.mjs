@@ -63,6 +63,14 @@ try{
  assert.equal(await evaluate("document.querySelectorAll('.reference-week-day').length"),7);
  assert.equal(await evaluate("getComputedStyle(document.body).backgroundColor"),"rgb(250, 250, 250)");
  assert.equal(await evaluate("document.querySelector('.reference-more').open"),false);
+ assert.equal(await evaluate("[...document.querySelectorAll('#nav button span')].map(e=>e.textContent).join('|')"),"Vandaag|Planning|Training|Progressie|Coach");
+ await evaluate("document.querySelector('.reference-more').open=true");
+ assert.ok(await evaluate("!!document.querySelector('.reference-more [data-action=recovery]')"));
+ await evaluate("document.querySelector('.reference-more').open=false");
+ await click('#nav [data-page="coach"]');
+ assert.equal(await evaluate("document.querySelector('#nav [aria-current=page]').dataset.page"),'coach');
+ assert.ok(await evaluate("!!document.querySelector('#app [data-page=settings]')"));
+ await click('#nav [data-page="today"]');
  await click('.reference-week-day.is-today');
  assert.equal(await evaluate("document.querySelector('#app').dataset.view"),'agenda');
  await click('#nav [data-page="today"]');
