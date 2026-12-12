@@ -52,6 +52,12 @@ try{
  }
  await reloadOffline('offline app reopened');
  await reviewLayout('Vandaag','.today-shell');
+ assert.ok(await evaluate("(()=>{const tiles=[...document.querySelectorAll('.dashboard h3')].map(e=>e.textContent);return tiles.indexOf('Herstel vandaag')>=0&&tiles.indexOf('Herstel vandaag')<tiles.indexOf('Personal Trainer · Voetbal')})()"));
+ assert.equal(await evaluate("document.querySelector('#nav [aria-current=page]').dataset.page"),'today');
+ await evaluate("window.todayBefore=document.querySelector('.today-shell')");
+ await click('#nav [data-page="today"]');
+ assert.ok(await evaluate("window.todayBefore===document.querySelector('.today-shell')"),'same tab preserves DOM');
+ console.log('PASS_IPHONE_TODAY_NAV');
  assert.ok(await evaluate("document.querySelector('.coach-tile').textContent.includes('Personal Trainer')"));
  await click('[data-action="coach-open"]');
  await reviewLayout('Personal Trainer','.coach-screen');
@@ -603,6 +609,15 @@ try{
  await click('[data-action="coach-open"]');
  await wait(()=>evaluate("document.querySelector('#coach-model')?.value==='test'&&!document.querySelector('[data-action=coach-native-ask]').disabled"),'mock model ready');
  await reviewLayout('Chat coach mobile','.coach-conversation');
+ assert.ok(await evaluate("(()=>{const b=document.querySelector('[data-action=coach-native-ask]'),r=b.getBoundingClientRect();return b.getAttribute('aria-label')==='Verstuur bericht'&&r.width>=43.5&&r.height>=43.5&&document.querySelector('.coach-messages').tabIndex===0})()"));
+ await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+ assert.ok(await evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches"));
+ await cdp('Emulation.setEmulatedMedia',{features:[]});
+ console.log('PASS_IPHONE_CHAT_ACCESSIBILITY');
+ await click('[data-action="coach-profile"]');
+ assert.equal(await evaluate("document.activeElement.id"),'dialog-title');
+ await click('#dialog [data-action="dialog-close"]');
+ await wait(()=>evaluate("document.activeElement.dataset.action==='coach-profile'"),'dialog focus returned');
  await click('[data-action="coach-profile"]');
  await evaluate("document.querySelector('#goal').value='Explosiviteit';document.querySelector('#gymDays').value='Maandag of woensdag';document.querySelector('#teamDays').value='Dinsdag en donderdag';document.querySelector('#equipment').value='Volledige gym';document.querySelector('#dialog-form').requestSubmit()");
  await evaluate("document.querySelector('#coach-question').value='Maak een workout voor een uur';document.querySelector('#coach-question').dispatchEvent(new Event('input',{bubbles:true}))");

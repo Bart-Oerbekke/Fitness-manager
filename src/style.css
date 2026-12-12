@@ -649,3 +649,5 @@ dialog#dialog summary{min-height:44px}
 @media(prefers-reduced-motion:reduce){.coach-spinner{animation:none}}
 #app.keyboard-open .coach-messages{max-height:clamp(100px,calc(var(--fm-viewport-height) - 280px),48dvh)}
 @media(max-width:360px){.today-shell .day-header h1{font-size:26px}.coach-conversation{padding-inline:10px}.navvisible button.active:before{inset:1px 2px}}
+
+.screen-header h1:focus,.day-header h1:focus{outline:none}.today-sport-legend{display:flex;flex-wrap:wrap;gap:4px 12px;color:#b8c2ce;font-size:12px}.coach-conversation .quiet{min-height:44px}.coach-conversation .coach-messages:focus-visible{outline-offset:1px}.navvisible button:focus-visible{outline-offset:-3px}
