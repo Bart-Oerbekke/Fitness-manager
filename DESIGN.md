@@ -175,3 +175,6 @@ Conversation with right-aligned user bubbles, flat readable coach replies, separ
 
 ## Foundation dev.6
 No redesign. Backup dialog shows current → incoming counts, latest session and active-state warning; recovery archive presents explicit source selection and second confirmation. Settings explains separate origin and private backup content. Existing training input behavior remains; timer stops when screen/background inactive. No changed workout layout.
+
+## iPhone Experience dev.7
+Dark/orange identity unchanged. More deliberate Today heading/priority, existing five-tab navigation with restrained translucent surface (fallback opaque), visible active indication, clear keyboard focus, 44px confirmation targets and aligned consent labels. No blur over scrolling content or training controls. Chat send icon has accessible name; loading/error/connection states and reopen at latest message. Respect reduced motion, pinch zoom and native text input. Keep active workout layout. No genuine native iOS components claimed.

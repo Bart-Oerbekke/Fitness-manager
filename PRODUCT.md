@@ -132,3 +132,6 @@ Private/mobile and connected desktop chat with last 30 local question/answer pai
 
 ## Foundation 0.20.0-dev.6
 Retain current PWA, all workout flows and private AI security. Core app must install offline in actual private HTTPS scope even without a usable AI session. Bound pending cumulative saves without false success, compare import counts and require explicit choice/confirmation for recovery archives. No automatic import, sync, schema-version change, new service or native migration. Reduce foreground timers and redundant automatic network checks; preserve all offline exercise media.
+
+## iPhone Experience 0.20.0-dev.7
+Preserve dev.6 data, offline and private security. Today prioritizes resume/next activity then recovery and coach. Current active set counts, compact chat composer, accessible status, shorter navigation fades, same-tab scroll-to-top, keyboard-aware nav, readable confirmation sheets. No native Liquid Glass or guaranteed haptics in PWA; existing vibration only where supported. No new dependencies or data format.

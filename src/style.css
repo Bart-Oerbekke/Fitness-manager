@@ -604,3 +604,48 @@ html:has(#app .screen-header [data-action="back"]){overscroll-behavior-x:none}
 .coach-conversation{gap:12px;min-width:0}.coach-conversation .coach-messages{display:grid;gap:18px;min-width:0}.coach-turn{display:grid;gap:10px;min-width:0}.coach-user-message{justify-self:end;max-width:90%;background:#303943;border-radius:16px 16px 4px 16px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}.coach-assistant{display:grid;gap:8px;min-width:0}.coach-conversation .coach-advice{border-left:0;padding:0;line-height:1.55}.coach-workout{display:grid;gap:8px;border:1px solid #46515f;border-radius:12px;padding:12px;overflow-wrap:anywhere}.coach-exercise{display:grid;gap:3px;border-top:1px solid #353f4b;padding-top:8px}.coach-exercise strong{font-size:14px}.coach-composer{display:grid;gap:8px;border-top:1px solid #353f4b;padding-top:12px}.coach-composer textarea{border-radius:14px;min-height:64px}.coach-conversation .quiet{font-size:13px;padding:8px}.coach-conversation select{min-width:0}.coach-conversation a{overflow-wrap:anywhere}.coach-conversation .row{min-width:0}.coach-conversation .row>*{min-width:0}dialog#dialog details summary{min-height:44px;cursor:pointer;display:flex;align-items:center;color:var(--orange)}
 
 .coach-messages{max-height:48dvh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:4px 2px}.coach-overview{display:grid;gap:12px}.coach-overview summary{min-height:44px;display:flex;align-items:center;color:var(--orange);cursor:pointer}.coach-overview[open]>.coach-hero,.coach-overview[open]>.coach-plan{margin-top:12px}.coach-conversation .coach-user-message{max-width:90%}.coach-composer textarea:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+
+/* dev.7 — restrained iPhone-first polish. Existing layout and color identity. */
+:root{--fm-focus:#ffb469;--fm-text-secondary:#b8c2ce}
+.app-launch{margin:24px 12px;color:var(--fm-text-secondary);text-align:center}
+.dialog-heading h2:focus{outline:none}
+button:focus-visible,a:focus-visible,summary:focus-visible,textarea:focus-visible,[tabindex="0"]:focus-visible{outline:2px solid var(--fm-focus);outline-offset:3px}
+.navvisible button{position:relative;border-radius:12px}
+.navvisible button.active:before{content:"";position:absolute;inset:1px 5px;background:#ff890012;border:1px solid #ff890025;border-radius:11px;pointer-events:none}
+.navvisible button>span,.navvisible button>.ui-icon{position:relative}
+nav.nav-keyboard-hidden{visibility:hidden;pointer-events:none}
+@supports ((backdrop-filter:blur(12px)) or (-webkit-backdrop-filter:blur(12px))){
+ nav.navvisible{background:rgba(20,26,33,.93);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+}
+.today-shell .day-header h1{font-size:29px;letter-spacing:-.7px;line-height:1.15}
+.today-shell .today-hero{padding:15px 13px}
+.today-shell .today-active-count{font-variant-numeric:tabular-nums;color:var(--fm-text-secondary)}
+.today-shell .today-tile{gap:9px}
+.today-shell .today-tile .today-link{min-height:44px}
+.today-shell .coach-tile>strong{font-size:17px}
+.today-shell .today-recovery-grid strong{font-variant-numeric:tabular-nums}
+.manage-card,.today-tile,.coach-workout,.card{overflow-wrap:anywhere}
+dialog#dialog{border-radius:20px 20px 0 0}
+dialog#dialog .dialog-heading h2{line-height:1.25;overflow-wrap:anywhere}
+dialog#dialog .dialog-actions button{min-height:44px;border-radius:12px}
+dialog#dialog .dialog-fields .checklabel{display:grid;grid-template-columns:24px minmax(0,1fr);align-items:center;gap:12px;min-height:44px;line-height:1.45;padding:4px 0}
+dialog#dialog .checklabel input[type=checkbox]{width:22px;height:22px;min-height:22px;margin:0;padding:0;justify-self:start;accent-color:var(--orange)}
+dialog#dialog .form-control input,dialog#dialog .form-control select,dialog#dialog textarea{font-size:16px}
+dialog#dialog summary{min-height:44px}
+.coach-connection{display:inline-flex;align-items:center;gap:6px;color:var(--fm-text-secondary);font-size:12px}
+.coach-connection:before{content:"";width:7px;height:7px;border-radius:50%;background:#aeb6c2}
+.coach-connection[data-connected=true]:before{background:var(--green)}
+.coach-compose-row{display:flex;align-items:flex-end;gap:8px;min-width:0}
+.coach-compose-row textarea{flex:1;min-width:0;width:0;resize:vertical;min-height:58px;font-size:16px}
+.coach-send.primary{width:44px;min-width:44px;height:44px;border-radius:50%;padding:10px;display:grid;place-items:center}
+.coach-send .ui-icon{width:23px;height:23px}
+.coach-conversation .coach-messages{max-height:52dvh;scroll-padding-bottom:12px}
+.coach-conversation .coach-user-message{background:#303943;padding:10px 12px}
+.coach-conversation .coach-assistant>small{font-size:12px;color:var(--fm-text-secondary)}
+.coach-error{border-left:3px solid #ffad60;padding:8px 10px;background:#30251e;color:#ffe1bf;border-radius:5px;font-size:14px}
+.coach-thinking{display:flex;align-items:center;gap:8px;color:var(--fm-text-secondary)}
+.coach-spinner{display:inline-block;width:16px;height:16px;border:2px solid #536171;border-top-color:var(--orange);border-radius:50%}
+@media(prefers-reduced-motion:no-preference){.coach-spinner{animation:fm-spin .8s linear infinite}@keyframes fm-spin{to{transform:rotate(360deg)}}}
+@media(prefers-reduced-motion:reduce){.coach-spinner{animation:none}}
+#app.keyboard-open .coach-messages{max-height:clamp(100px,calc(var(--fm-viewport-height) - 280px),48dvh)}
+@media(max-width:360px){.today-shell .day-header h1{font-size:26px}.coach-conversation{padding-inline:10px}.navvisible button.active:before{inset:1px 2px}}
