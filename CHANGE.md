@@ -298,3 +298,11 @@ Dev.9 CI 49106691112 geslaagd na actualisatie van de menucontrole voor de extra 
 ## 0.20.0-dev.11 — analyse en herstel
 
 Dev.10 CI 49106843412 geslaagd. Zelfreview van de weekgrenzen, ontbrekende waarden, uitsplitsing per sport en vergelijkbare oefenvarianten. 106 lokale tests, build en browserregressie geslaagd. Extra proef met twee browsers inclusief offline afronding, herladen, open laptopconcept, wisselen van meetwaarde en handmatige oplossing van een herstelconflict. De proef gebruikte tijdelijke SQLite-opslag en fictieve gegevens. Een vaste browsercontrole voor het wisselen van de meetwaarde is toegevoegd. De visuele review van de builder en het conflictscherm gaf verbeterpunten voor de integrale audit.
+
+## 0.20.0-dev.11.1 — integrale controle
+
+Dev.11 CI [49107507657](https://github.com/Bart-Oerbekke/Fitness-manager/actions/runs/49107507657) geslaagd. Zie [AUDIT-020.md](AUDIT-020.md) voor de zelfreview van techniek, gedrag, ontwerp, beveiliging, risico's en herstel. De prioriteit is gegevensbehoud bij opnieuw verbinden, concurrerende planningen en expliciete afhandeling van verschillen.
+
+Lokaal zijn `npm run check`, `npm test` (113 geslaagd), `npm run build`, `git diff --check` en de volledige Chromium-proef met 53 geslaagde controles uitgevoerd. In de eerste versie van de extra tests werd een Drop-veld na het verwijderen van de tweede set gezocht en was een gewichtveld verondersteld bij een lichaamsgewichtoefening. Beide testfouten zijn gecorrigeerd en de suite is opnieuw uitgevoerd.
+
+De GitHub-browsertest gebruikt nu ook tijdelijke privé-SQLite, een initiële koppeling, ontvangen herstelgegevens, offline hervatten en offline afronden, herladen en automatisch verzenden. Aanvullend zijn met twee tijdelijke Chromium-profielen en fictieve trainingsgegevens de conflictdialoog, toetsenbordactie voor verplaatsen, weekdrag, tweekolomsbuilder en een gelogde set met gewicht beproefd. De ontwikkelversie is niet publiek of op de VM uitgerold. De 0.20.0-release blijft open.

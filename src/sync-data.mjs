@@ -38,7 +38,11 @@ function checkExercises(row, type) {
 }
 export function validateTraining(input) {
   if (!input || input.active != null || Object.keys(input).some(k => k!=="changes" && !Object.hasOwn(emptyState(),k))) invalid();
+  if ([...collections,...preferences].some(key=>!Array.isArray(input[key]))) invalid();
   const data = parseBackup(JSON.stringify(input));
+  if(!data.changes?.length)delete data.changes;
+  const linked=data.history.map(s=>s.eventId).filter(Boolean);
+  if(new Set(linked).size!==linked.length)invalid();
   for (const key of ["custom","recovery"]) for (const row of data[key]) checkKeys(row,key);
   for (const key of ["workouts","history"]) for (const row of data[key]) checkExercises(row,key);
   for (const e of data.events) checkKeys(e,"events",["overrides"]);
@@ -67,7 +71,8 @@ export function reconcile(base,local,remote,choice) {
     if (equal(left,right) || equal(right,original)) return left;
     if (equal(left,original)) return right;
     conflicts.push({key,local:left,remote:right});
-    return choice === "server" ? right : left;
+    const side=Array.isArray(choice)?choice[conflicts.length-1]:choice;
+    return side === "server" ? right : left;
   }
   for (const key of [...collections,"changes"]) {
     if(key==="changes"&&!local.changes&&!remote.changes)continue;
@@ -79,14 +84,18 @@ export function reconcile(base,local,remote,choice) {
     }
   }
   for (const key of preferences) merged[key] = choose(key,base[key],local[key],remote[key]);
-  // Two devices can complete one planned session under different generated IDs.
-  const linked = merged.history.map(h => h.eventId).filter(Boolean);
-  const duplicate = new Set(linked).size !== linked.length;
+  // Revalidate the combined graph, including double completion on different devices.
   try {
-    if (duplicate) throw Error("Dubbel geregistreerde activiteit");
+    // Independently regenerated schedules can have entirely new event IDs.
+    // Selecting just the program record would leave a mixture of both timetables.
+    for(const row of conflicts.filter(c=>c.key==="programs")){
+      const id=(row.local??row.remote).id;
+      const schedule=s=>s.events.filter(e=>e.programId===id);
+      if(!equal(schedule(local),schedule(remote)))throw Error("Verschillende programmaplanningen");
+    }
     return {payload:validateTraining(merged), conflicts};
   } catch {
     // A concurrent delete can also break program/workout links. Never post a partial graph.
-    return {payload:choice === "server" ? remote : local, conflicts:[{key:"all",local,remote}]};
+    return {payload:(Array.isArray(choice)?choice[0]:choice) === "server" ? remote : local, conflicts:[{key:"all",local,remote}]};
   }
 }

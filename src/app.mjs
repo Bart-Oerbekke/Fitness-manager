@@ -736,7 +736,7 @@ function refreshProgressRegion(selector,markup,action,attribute,value){
  if(Math.abs(window.scrollY-y)>1)window.scrollTo(0,y);
 }
 
-const APP_VERSION="0.20.0-dev.11";
+const APP_VERSION="0.20.0-dev.11.1";
 let updateRegistration=null,updateMessage="Nog niet gecontroleerd",updateBusy=false,updateApplying=false,updateSeenController=null;
 function updateBlocked(){return syncSaving||restoreBusy||desktopCoachBusy||!booted||!!db.active||!!storageError||!!queue?.status.failure||$("dialog").open||page!=="settings"}
 function updatePanel(){
@@ -794,9 +794,9 @@ async function initUpdates(){
 }
 
 function backupAllowed(){return booted&&!syncClient?.busy&&!db.active&&!restoreBusy&&!updateApplying&&!desktopCoachBusy&&!storageError&&!queue?.status.failure&&page==="settings"}
-function summaryRows(before,after){
+function summaryRows(before,after,includeChat=true){
  const rows=[["Workouts","workouts"],["Programma’s","programs"],["Activiteiten","events"],["Historie","history"],["Herstelregistraties","recovery"],["Eigen oefeningen","custom"],["Chatberichten (paren)","chat"]];
- return '<div class="backup-summary">'+rows.map(([label,key])=>'<div class="row between"><span>'+label+'</span><strong>'+before[key]+' → '+after[key]+'</strong></div>').join("")+'<div class="row between"><span>Laatste training</span><strong>'+h(before.latest||"—")+' → '+h(after.latest||"—")+'</strong></div></div>';
+ return '<div class="backup-summary">'+rows.filter(([,key])=>includeChat||key!=="chat").map(([label,key])=>'<div class="row between"><span>'+label+'</span><strong>'+before[key]+' → '+after[key]+'</strong></div>').join("")+'<div class="row between"><span>Laatste training</span><strong>'+h(before.latest||"—")+' → '+h(after.latest||"—")+'</strong></div></div>';
 }
 function confirmBackup(candidate){
  if(!backupAllowed())return;
@@ -827,7 +827,7 @@ let syncMessage="Alleen op dit apparaat";
 function syncReady(){
  return booted && !storageError && !queue.status.failure && !queue.status.pending && !db.active &&
   !restoreBusy && !updateApplying && !desktopCoachBusy && !syncSaving && !libraryReturn &&
-  !$("dialog").open && !document.activeElement?.matches("input,textarea,select") &&
+  !$("dialog").open && !document.activeElement?.matches("input,textarea,select:not(#trend-metric):not(#program-week-picker)") &&
   ["today","agenda","schemas","progress","history","settings","programView","exerciseProgress","historyDetail","preview"].includes(page) && !draggedEvent;
 }
 function syncStatus(message,conflict=false){
@@ -860,6 +860,7 @@ async function commitSync(expected,meta,payload,backup){
  if(!syncReady()||expected!==queue.status.revision)throw Error("Lokale wijzigingen");
  const changed=!equal(trainingOnly(db),payload);
  const next=changed?{...db,...payload}:db;
+ if(changed&&!payload.changes)delete next.changes;
  syncSaving=true;
  try{
   store.revision=await store.checkpoint(expected,meta,next,backup);
@@ -871,27 +872,44 @@ async function commitSync(expected,meta,payload,backup){
   if(changed && page==="historyDetail"&&!db.history.some(item=>item.id===detailId))page="history";
   queue=createSaveQueue(store,storageStatus);
   if(changed || backup || !meta){
-   const focus=document.activeElement?.dataset.action;
+   const focus=document.activeElement?.dataset.action,focusId=document.activeElement?.id;
    render();
-   if(focus)Array.from($("app").querySelectorAll("[data-action]")).find(x=>x.dataset.action===focus)?.focus({preventScroll:true});
+   if(["trend-metric","program-week-picker"].includes(focusId))$(focusId)?.focus({preventScroll:true});
+   else if(focus)Array.from($("app").querySelectorAll("[data-action]")).find(x=>x.dataset.action===focus)?.focus({preventScroll:true});
   }
   return store.revision;
  }finally{syncSaving=false}
 }
+function conflictFields({local,remote}){
+ const names={sleep:"Slaap",energy:"Energie",soreness:"Spierpijn",date:"Datum",time:"Tijd",minutes:"Minuten",name:"Naam",type:"Sport",note:"Notitie",rpe:"Inspanning",weeks:"Weken",start:"Start",archived:"Gearchiveerd"};
+ const left=local||{},right=remote||{};
+ const keys=[...new Set([...Object.keys(left),...Object.keys(right)])].filter(k=>!equal(left[k],right[k]));
+ const value=v=>v==null?"—":v===true?"Ja":v===false?"Nee":h(v);
+ const simple=keys.filter(k=>Object.hasOwn(names,k));
+ const table=simple.length?'<table><thead><tr><th>Veld</th><th>Hier</th><th>Privéserver</th></tr></thead><tbody>'+
+  simple.map(k=>'<tr><th scope="row">'+names[k]+'</th><td>'+value(left[k])+'</td><td>'+value(right[k])+'</td></tr>').join("")+'</tbody></table>':"";
+ if(table&&simple.length===keys.length&&local&&remote)return table;
+ const full=[["Dit apparaat",local],["Privéserver",remote]].map(([label,data])=>'<strong>'+label+'</strong><pre tabindex="0">'+h(JSON.stringify(data,null,2)??"Verwijderd")+'</pre>').join("");
+ return table+(table?'<details><summary>Alle gegevens</summary>'+full+'</details>':full);
+}
 function reviewSync({local,remote,head,result,initial}){
  const labels={changes:"Agendawijziging",custom:"Oefening",history:"Training",events:"Planning",recovery:"Herstel",programs:"Programma",workouts:"Workout",favorites:"Favorieten",recent:"Recent",all:"Samenvoegen niet veilig · kies een volledige versie"};
- const details=result.conflicts.map(row=>'<details class="sync-diff"><summary>'+labels[row.key]+' · '+h(row.local?.name||row.remote?.name||row.local?.date||row.remote?.date||"verschil")+'</summary>'+
- ["local","remote"].map(key=>'<strong>'+(key==="local"?"Hier":"Server")+'</strong><pre>'+h(JSON.stringify(row[key],null,2)??"Verwijderd")+'</pre>').join("")+'</details>').join("");
+ const choiceId=i=>i?"choice-"+i:"choice";
+ const details=result.conflicts.map((row,i)=>{
+  const title=labels[row.key]+" · "+(row.local?.name||row.remote?.name||row.local?.date||row.remote?.date||"verschil");
+  return '<div class="sync-item"><details class="sync-diff"><summary>'+h(title)+'</summary>'+conflictFields(row)+'</details>'+
+   selectField(result.conflicts.length>1?"Bewaar versie voor "+title:"Bewaar versie van",choiceId(i),'<option value="">Kies een versie</option><option value="local">Dit apparaat</option><option value="server">Privéserver</option>')+'</div>';
+ }).join("");
  const message=head?"Hier → privéserver · revisie "+head.revision:"Lege privéserver. Gebruik dit apparaat als eerste bron.";
  return new Promise(resolve=>{
   showDialog(initial?"Apparaat koppelen":"Wijzigingen vergelijken",
-   '<p>'+message+'</p>'+summaryRows(backupSummary(local),backupSummary(remote))+
+   '<p>'+message+'</p>'+summaryRows(backupSummary(local),backupSummary(remote),false)+
    '<p class="form-hint">Een lokale herstelkopie wordt bewaard. Na bevestiging synchroniseren beide kanten automatisch.</p>'+
-   (details?details+selectField("Gebruik bij alle bovenstaande verschillen","choice",'<option value="">Kies een versie</option><option value="local">Dit apparaat</option><option value="server">Privéserver</option>'):
-   '<p>Na samenvoegen</p>'+summaryRows(backupSummary(local),backupSummary(result.payload)))+
+   (details?details:
+   '<p>Na samenvoegen</p>'+summaryRows(backupSummary(local),backupSummary(result.payload),false))+
    '<label class="checklabel"><input type="checkbox" required> Ik heb de gegevens gecontroleerd.</label>',
-   form=>resolve(form.get("choice")||"merge"));
-  if(details)$("choice").required=true;
+   form=>resolve(details?result.conflicts.map((_,i)=>form.get(choiceId(i))):"merge"));
+  result.conflicts.forEach((_,i)=>$(choiceId(i)).required=true);
   $("dialog").addEventListener("close",()=>resolve(null),{once:true});
  });
 }

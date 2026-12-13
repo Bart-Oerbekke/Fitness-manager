@@ -21,8 +21,11 @@ export async function exchange(meta,write=false,previous=false) {
   if(response.status===403) stop("Controleer je Tailscale-account");
   if([413,422].includes(response.status)) stop("Controleer de lokale gegevens en exporteer een back-up");
   if(!response.ok) stop(unavailable);
-  if(!write && response.status===204 && meta?.base && !meta.pending) return {head:meta.base,instance:meta.instance};
   const data=await response.json();
+  if(!write && !previous && meta?.base && !meta.pending && data?.instance===meta.instance &&
+     data.unchanged===meta.base.mutationId && data.revision===meta.base.revision){
+    return {head:meta.base,instance:meta.instance};
+  }
   if(!token(data.instance) || !Object.hasOwn(data,"head")) stop("Ongeldig antwoord van privéserver");
   if(data.head!==null){
     const head=data.head;
@@ -71,7 +74,16 @@ export function createSyncClient({read,commit,review,status,request=exchange}) {
         if(!manual)return status("Conflict · bekijk beide versies in Instellingen",true);
         const choice=await review({local,remote,head,result,initial:!current});
         if(!choice || !valid())return status(current?"Synchronisatie wacht op vergelijking":"Alleen op dit apparaat",!!current);
-        const payload=compare(choice).payload;
+        const entire=result.conflicts[0]?.key==="all";
+        const selected=Array.isArray(choice)?choice[0]:choice;
+        const reviewed=entire
+          ? {payload:selected==="server"?remote:local,conflicts:result.conflicts}
+          : compare(choice);
+        if(Array.isArray(choice) && (reviewed.conflicts.length!==choice.length ||
+           reviewed.conflicts.some((row,i)=>row.key!==result.conflicts[i]?.key))) {
+          stop("Deze combinatie verbreekt koppelingen · kies een andere combinatie");
+        }
+        const payload=reviewed.payload;
         await commit(start.revision,{instance,base:head,pending:null},payload,current?"conflict":"initial");
         status("Koppeling gecontroleerd · synchroniseren…");
         return true;
@@ -81,7 +93,10 @@ export function createSyncClient({read,commit,review,status,request=exchange}) {
         status("Wijzigingen ontvangen");
         return true;
       }
-      if(head && equal(remote,local)){
+      // Even if the user reverted an edit, its POST may still be in flight.
+      // Settle that exact envelope before publishing the revert.
+      const retry=pending && !accepted && pending.expectedRevision===(head?.revision??0);
+      if(!retry && head && equal(remote,local)){
         if(current.pending || current.base?.mutationId!==head.mutationId){
           await commit(start.revision,{instance,base:head,pending:null},local);
         }
@@ -90,7 +105,6 @@ export function createSyncClient({read,commit,review,status,request=exchange}) {
       }
       // A delayed response must not acknowledge edits made while awaiting the server.
       const expectedRevision=head?.revision??0;
-      const retry=pending && !accepted && pending.expectedRevision===expectedRevision;
       const envelope=retry?pending:{expectedRevision,mutationId:crypto.randomUUID(),payload:local};
       const meta={instance,base:head,pending:envelope};
       const revision=retry?start.revision:await commit(start.revision,meta,local);

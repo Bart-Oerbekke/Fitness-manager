@@ -18,10 +18,11 @@ function rowValue(row) {
 }
 export function openSyncStore(path,owner="local"){
  if(!isAbsolute(path))throw Error("Absolute private database path required");
+ const owned=stat=>typeof process.getuid!=="function"||stat.uid===process.getuid();
  const parent=lstatSync(dirname(path));
- if(!parent.isDirectory()||(parent.mode&0o077)!==0)throw Error("Private directory (0700) required");
+ if(!owned(parent)||!parent.isDirectory()||(parent.mode&0o077)!==0)throw Error("Private directory (0700) required");
  try{const fd=openSync(path,"wx",0o600);closeSync(fd)}catch(e){if(e.code!=="EEXIST")throw e}
- const file=lstatSync(path);if(!file.isFile()||file.nlink!==1||(file.mode&0o077)!==0)throw Error("Private regular database file required");
+ const file=lstatSync(path);if(!owned(file)||!file.isFile()||file.nlink!==1||(file.mode&0o077)!==0)throw Error("Private regular database file required");
  chmodSync(path,0o600);
  const db=new DatabaseSync(path);
  try{

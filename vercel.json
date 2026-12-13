@@ -54,6 +54,7 @@
       "feature/training-experience-020": false,
       "feature/coach-intelligence-020": false,
       "feature/performance-analysis-020": false,
+      "feature/release-audit-020": false,
       "feature/desktop-sync-020": false
     }
   }

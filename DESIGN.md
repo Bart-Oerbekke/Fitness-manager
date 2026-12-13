@@ -1,6 +1,6 @@
 # Fitness Manager — ontwerpafspraken
 
-Status: oefenkaart goedgekeurd; builder goedgekeurd met Each-optie, 24 november 2026.
+De goedgekeurde wit-blauwe iPhone-weergave uit dev.7.1 is leidend. De laptop krijgt vanaf 1000 CSS-pixels de eigen navigatie en indeling. Zie de versieafspraken vanaf dev.7.1 onderaan. Eerdere kleuren en vormstudies zijn alleen historische referenties.
 
 ## Referentie en richting
 De aangeleverde BridgeAthletic-screenshots (met name oefenpreview Strength Lowerbody en Core - Rotational) bepalen de visuele hiërarchie en spacing. De eerdere compacte tabelweergave en permanente kopieerknop zijn afgewezen. Behoud een rustige, ruime, verticaal scrollende oefenkaart; geen kopie van merk, broncode of beschermde video's. Voorbeelden met fictieve waarden.
@@ -200,3 +200,7 @@ De coachkaart toont de basisworkout met uitklapbare weekdoelen. Los opslaan en h
 ## Dev.11
 
 De keuzelijst boven de grafiek behoudt focus. Naast de balken staan waarden en data, met een legenda per sport en een uitklapbare tabel voor exacte aantallen en meetdekking. Ontbrekende herstel- en inspanningsscores krijgen een streepje. De bestaande records, spieranalyse en koppeling naar de oefeningshistorie blijven toegankelijk.
+
+## Dev.11.1 — integrale controle
+
+Bij een herstelconflict staan de waarden van beide apparaten in één tabel. Per onafhankelijk verschil is een keuze verplicht. Complexe of onderling afhankelijke verschillen blijven uitklapbaar. De builder houdt het selectievakje en het label Drop bijeen. De bediening van de grafiek behoudt focus bij een binnenkomende update.

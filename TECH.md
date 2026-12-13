@@ -1,6 +1,10 @@
 # Fitness Manager — technische architectuur
 
-Status: lokale ontwikkelversie; geen cloud, Apple-login of productiehosting. 24 november 2026.
+## Huidige architectuur voor 0.20.0
+
+De privé-PWA op bart-ai gebruikt Tailscale Serve en de bestaande ChatGPT-koppeling. De goedgekeurde versie is dev.7.1. De ontwikkelbranch bevat dev.8 tot en met dev.11.1 met optionele synchronisatie tussen IndexedDB en SQLite op dezelfde VM. Zie [gegevensstroom en herstel](#dev8--gegevensstroom-en-herstel) en [audit](AUDIT-020.md). De oude plannen voor een publieke database en Apple-login gelden niet voor deze persoonlijke installatie.
+
+De onderstaande oorspronkelijke architectuur en de gedateerde tussenstappen beschrijven de ontwikkeling vanaf 24 november. Bij tegenstrijdigheden gelden de nieuwste versieafspraken.
 
 ## Architectuur
 - PWA met standaard HTML, CSS, ES modules, Web App Manifest en service worker. Node 22 voor tests, Python 3 voor lokale HTTP-preview. Geen npm-afhankelijkheden, geen bundler, geen tracking. Een statische hostingbuild kopieert alleen expliciete appassets naar dist. Voor deze persoonlijke app is een framework nog niet noodzakelijk; domeinfuncties blijven los van DOM en opslag.
@@ -137,10 +141,16 @@ Het chatcontract accepteert optioneel weeks binnen workout. De parser toetst ied
 
 `src/analysis.mjs` berekent acht kalenderweken uit de bestaande historie. Uitvoering telt op de werkelijke datum, nakoming op de geplande datum. Minuten met RPE vormen de noemer voor de gemiddelde intensiteit. Volume volgt de bestaande berekening per spiergroep. De programmaanalyse vergelijkt dezelfde oefenvariant op verschillende dagen, zonder warming-ups of overgeslagen oefeningen.
 
-Voorlopige integratiekeuzes op basis van de leveranciersdocumentatie, zonder accountkoppeling of nieuwe kosten. Controleer actuele rechten, voorwaarden, API-versie en quota vóór een implementatie.
+Voorlopige technische verkenning zonder accountkoppeling of nieuwe kosten. De gekoppelde bronnen waren tijdens de audit vanaf de ontwikkelomgeving niet opvraagbaar (HTTP 403). Controleer actuele rechten, voorwaarden, API-versie en quota vóór een implementatie.
 
 - [Apple HealthKit](https://developer.apple.com/documentation/healthkit) vraagt een native iOS-component en toegangsrechten per datatype. De PWA heeft geen directe toegang. Overweeg een losse, alleen-lezen import voor workouts en slaap, met bron-UUID en incrementele updates. Het aparte Expo-prototype blijft intact.
 - [Strava](https://developers.strava.com/docs/authentication/) past bij hardloopsessies via OAuth en de minimaal benodigde leesrechten. Begin met handmatig gestarte incrementele import binnen de limieten. Een externe webhook vereist een bereikbare callback en past niet zonder meer bij de privéserver.
 - [WHOOP](https://developer.whoop.com/docs/developing/getting-started/) biedt via OAuth en API v2 herstel, slaap, cycli en workouts. Houd subjectief herstel apart van de providerscore. Koppel alleen gescoorde metingen met bekende tijdzone en meetperiode.
 
 Bewaar externe tokens buiten de trainingsdatabase op de server. Gebruik bron, sporter en extern activiteits-ID als unieke sleutel. Laat overlappende registraties uit meerdere bronnen beoordelen. Behandel gewijzigde tijden, ingetrokken toestemming, verwijderingen en mislukte imports expliciet. Deel geen extra gegevens met de coach zonder herbeoordeling.
+
+## Dev.11.1 — synchronisatiecontrole
+
+De server accepteert alleen complete lijsten. Een ongewijzigd antwoord bevat uitsluitend instantie, mutatie-ID en revisie, die alle drie moeten overeenkomen. Een onbevestigde verzending moet bij een gelijk gebleven revisie eerst worden afgehandeld, ook wanneer de lokale bewerking inmiddels ongedaan is gemaakt. Daarna kan de nieuwe toestand worden verzonden. Conflicten worden per registratie beoordeeld en de combinatie wordt opnieuw gevalideerd. Dubbele afronding of incompatibele programma-agenda’s vereisen een complete versie. De lokale herstelkopie blijft beschikbaar.
+
+De reproduceerbare browserproef in `scripts/test-browser.mjs` gebruikt een tijdelijke map, een lokaal certificaat en een gesimuleerde Tailscale-proxy. Voer uit na de build met de lokale HTTP-server op poort 8000 en Chromium via CHROME_BIN. Gebruik een schone ontwikkelcheckout. De updateproef vervangt en herstelt tijdelijk de appversie en workercachenaam in de bronbestanden.

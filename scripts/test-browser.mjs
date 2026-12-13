@@ -2,6 +2,7 @@ import {spawn,execFileSync} from 'node:child_process';
 import {createServer as createHttpsServer} from 'node:https';
 import {request as httpRequest} from 'node:http';
 import {once} from 'node:events';
+import {openSyncStore} from '../vm/sync-store.mjs';
 import {createCoachHttp} from '../vm/coach-http.mjs';
 import {loadAppAssets} from '../vm/app-assets.mjs';
 import {mkdtemp,readFile,writeFile,rm} from 'node:fs/promises';
@@ -12,7 +13,7 @@ const dir=await mkdtemp(join(tmpdir(),'fm-chrome-'));
 const chrome=spawn(process.env.CHROME_BIN||'google-chrome',['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--remote-debugging-port=0','--ignore-certificate-errors','--no-proxy-server','--host-resolver-rules=MAP foundation-test.ts.net 127.0.0.1','--user-data-dir='+dir,'about:blank'],{stdio:'ignore'});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function wait(fn,label,ms=20000){const end=Date.now()+ms;let last;while(Date.now()<end){try{const v=await fn();if(v)return v}catch(e){last=e}await sleep(150)}throw Error('Timeout: '+label+(last?' '+last.message:''))}
-let ws,originalApp,originalSW,privateHttp,privateTls;
+let ws,originalApp,originalSW,privateHttp,privateTls,syncStore;
 try{
  const port=await wait(async()=>Number((await readFile(join(dir,'DevToolsActivePort'),'utf8')).split('\n')[0]),'Chrome debug port');
  const pages=await wait(async()=>{const v=await fetch('http://127.0.0.1:'+port+'/json/list').then(r=>r.json());return v.find(x=>x.type==='page')},'Chrome tab');
@@ -216,14 +217,14 @@ try{
  assert.ok(await evaluate("!!document.querySelector('.cal-shell')"));
  console.log('PASS_AGENDA_ROUTES');
  await openSettings();
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11.1');
  await click('[data-action="update-check"]');
  assert.ok(await evaluate("document.querySelector('#update-message').textContent.includes('Geen internet')"));
  await cdp('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
  // Change served files in this disposable CI checkout only; restore in finally.
  originalApp=await readFile('src/app.mjs','utf8');originalSW=await readFile('sw.js','utf8');
- await writeFile('src/app.mjs',originalApp.replace('const APP_VERSION="0.20.0-dev.11"','const APP_VERSION="0.20.0-dev.11-preview.2-test"'));
- await writeFile('sw.js',originalSW.replace('fitness-manager-shell-v44','fitness-manager-shell-v44-ci-update'));
+ await writeFile('src/app.mjs',originalApp.replace('const APP_VERSION="0.20.0-dev.11.1"','const APP_VERSION="0.20.0-dev.11.1-preview.2-test"'));
+ await writeFile('sw.js',originalSW.replace('fitness-manager-shell-v45','fitness-manager-shell-v45-ci-update'));
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-check]:not([disabled])')"),'update check ready');
  await click('[data-action="update-check"]');
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-apply]:not([disabled])')"),'new worker waiting');
@@ -378,6 +379,7 @@ try{
  await click('[name="individual0"]');
  await click('[data-action="copy-round"]');
  assert.equal(await evaluate("document.querySelector('[name=sets0]').value"),'2');
+ assert.ok(await evaluate("document.querySelector('.individual-set input[type=checkbox]').getBoundingClientRect().width<=22"));
  await evaluate("(()=>{const n=document.querySelector('[name=sets0]');n.value='1';n.dispatchEvent(new Event('change',{bubbles:true}))})()");
  console.log('PASS_ROUND_COPY');
  await evaluate("document.querySelector('[name=streps0_0]').value='12';document.querySelector('[name=strir0_0]').value='2';document.querySelector('[name=instructions0]').value='Rustig uitvoeren'");
@@ -426,7 +428,7 @@ try{
  await click('#nav [data-page="agenda"]');
  assert.ok(await evaluate("document.querySelector('.cal-day-agenda').textContent.includes('Offline test')"));
  await openSettings();
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11-preview.2-test');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11.1-preview.2-test');
  console.log('PASS_APP_UPDATE');
  // Management UI: exercise the archive, resume and history flows before final backup restore.
  await click('#nav [data-page="schemas"]');
@@ -723,7 +725,8 @@ try{
  const keyPath=join(dir,'private-test.key'),certPath=join(dir,'private-test.crt');
  execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',keyPath,'-out',certPath,'-days','1','-subj','/CN=foundation-test.ts.net'],{stdio:'ignore'});
  const builtAssets=loadAppAssets();let mediaRequests=0,mediaBytes=0;
- privateHttp=createCoachHttp({client:null,owner:'test@example.test',origin:'https://foundation-test.ts.net',appAssets:builtAssets});
+ syncStore=openSyncStore(join(dir,'training.sqlite'),'test@example.test');
+ privateHttp=createCoachHttp({syncStore,client:null,owner:'test@example.test',origin:'https://foundation-test.ts.net',appAssets:builtAssets});
  privateHttp.listen(0,'127.0.0.1');await once(privateHttp,'listening');
  privateTls=createHttpsServer({key:await readFile(keyPath),cert:await readFile(certPath)},(req,res)=>{
   if(req.url.startsWith('/app/media/exercises/')&&req.url.endsWith('.png')){mediaRequests++;mediaBytes+=builtAssets.get(req.url)?.data.length||0}
@@ -741,8 +744,22 @@ try{
  await click('[data-action="coach-open"]');
  await wait(()=>evaluate("document.querySelector('.coach-conversation')?.textContent.includes('Niet verbonden') && !document.querySelector('[data-action=coach-native-refresh]').disabled"),'private no AI remains usable');
  await openSettings();
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11.1');
  assert.ok(await evaluate("!document.querySelector('#update-message').textContent.includes('Desktopversie')"));
+ assert.equal(syncStore.read(),null);
+ await click('#sync-now');
+ await click('#dialog[open] input[type=checkbox]');
+ await click('#dialog[open] button[type=submit]');
+ await wait(()=>evaluate("document.querySelector('#sync-message')?.textContent.includes('Gesynchroniseerd')"),'private sync paired');
+ assert.equal(syncStore.read().revision,1);
+ assert.equal('coachChat' in syncStore.read().payload,false);
+ assert.equal(await evaluate("!!document.querySelector('[data-action=sync-export]')"),true);
+ const remote={...syncStore.read().payload,recovery:[{date:'2026-01-02',sleep:3,energy:5,soreness:1}]};
+ syncStore.write({expectedRevision:1,mutationId:crypto.randomUUID(),payload:remote});
+ await click('#sync-now');
+ await wait(()=>evaluate("document.querySelector('#sync-message')?.textContent.includes('revisie 2')"),'private sync pull');
+ assert.equal(await evaluate("(async()=>{const {openLocalStore}=await import('./src/storage.mjs');const s=await openLocalStore();s.close();return s.state.recovery[0].energy})()"),5);
+ console.log('PASS_PRIVATE_SQLITE_PAIR_PUSH_PULL');
  // Update the disposable served build. One media file deliberately changes,
  // with its new hash, so unchanged images must be copied but that file fetched.
  const firstMediaCount=mediaRequests,firstMediaBytes=mediaBytes;
@@ -754,10 +771,10 @@ try{
  const oldHash=createHash('sha256').update(changedAsset.data).digest('hex'),newHash=createHash('sha256').update(changed).digest('hex');
  builtAssets.set(changedPath,{...changedAsset,data:changed});
  const worker=builtAssets.get('/app/sw.js'),appAsset=builtAssets.get('/app/src/app.mjs');
- const updatedWorker=worker.data.toString().replace('fitness-manager-shell-v44','fitness-manager-shell-v44-private-ci-update').replace(oldHash,newHash);
+ const updatedWorker=worker.data.toString().replace('fitness-manager-shell-v45','fitness-manager-shell-v45-private-ci-update').replace(oldHash,newHash);
  assert.ok(updatedWorker.includes(newHash));
  builtAssets.set('/app/sw.js',{...worker,data:Buffer.from(updatedWorker)});
- builtAssets.set('/app/src/app.mjs',{...appAsset,data:Buffer.from(appAsset.data.toString().replace('const APP_VERSION="0.20.0-dev.11"','const APP_VERSION="0.20.0-dev.11-private-test"'))});
+ builtAssets.set('/app/src/app.mjs',{...appAsset,data:Buffer.from(appAsset.data.toString().replace('const APP_VERSION="0.20.0-dev.11.1"','const APP_VERSION="0.20.0-dev.11.1-private-test"'))});
  await click('[data-action="update-check"]');
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-apply]:not([disabled])')"),'private worker update with media reuse',45000);
  assert.equal(mediaRequests-firstMediaCount,1,'only changed illustration downloaded');
@@ -766,7 +783,7 @@ try{
  await click('[data-action="update-apply"]');
  await wait(()=>evaluate("!!document.querySelector('.today-shell') && !document.querySelector('#app').inert"),'private update applied');
  await openSettings();
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11-private-test');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11.1-private-test');
  await cdp('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
  await reloadOffline('private PWA offline reload');
  await openSettings();
@@ -779,8 +796,27 @@ try{
  await click('[data-action="resume"]');
  assert.equal(await evaluate("document.querySelector('.workout-page:not([hidden]) input[data-field=reps]').value"),'7');
  console.log('PASS_PRIVATE_PWA_OFFLINE_ACTIVE_WITHOUT_AI');
+ assert.equal(await evaluate("document.querySelector('.workout-page:not([hidden]) input[data-field=kg]')===null"),true);
+ await click('.workout-page:not([hidden]) [data-action=check]');
+ await wait(()=>evaluate("!!document.querySelector('.set-complete')"),'checked offline set');
+ await click('[data-action=finish]');
+ await click('#dialog[open] button[type=submit]');
+ await wait(()=>evaluate("!!document.querySelector('.today-shell') && !document.querySelector('#storage-status').textContent.includes('Lokaal opslaan')"),'offline result saved');
+ await reloadOffline('private completed workout waiting for connection');
+ assert.equal(syncStore.read().revision,2);
+ await cdp('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
+ await wait(()=>syncStore.read().revision===3,'automatic reconnect after offline finish');
+ const result=syncStore.read().payload;
+ assert.equal(result.history.length,1);
+ const set=result.history[0].exercises[0].logs[0];
+ assert.deepEqual([set.reps,set.done,result.history[0].exercises[0].bodyweight],['7',true,true]);
+ assert.equal(result.active,null);
+ assert.equal(result.recovery[0].energy,5);
+ assert.equal(syncStore.previous().revision,2);
+ console.log('PASS_PRIVATE_OFFLINE_RESULT_SYNC');
 }finally{
  if(originalApp!==undefined)await writeFile('src/app.mjs',originalApp);if(originalSW!==undefined)await writeFile('sw.js',originalSW);
+ syncStore?.close();
  privateTls?.closeAllConnections();privateTls?.close();privateHttp?.closeAllConnections();privateHttp?.close();
  ws?.close();chrome.kill();await sleep(300);await rm(dir,{recursive:true,force:true,maxRetries:3,retryDelay:200});
 }

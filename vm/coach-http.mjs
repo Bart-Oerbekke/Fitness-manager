@@ -61,7 +61,7 @@ export function createCoachHttp({client,owner,origin,now=Date.now,syncStore=null
     if(req.method==="GET"){
      const pending=req.headers["x-fm-mutation"];
      const head=syncStore.read();
-     if(!pending && head && req.headers["x-fm-head"]===instance+"."+head.mutationId)return send(res,204,null);
+     if(!pending && head && req.headers["x-fm-head"]===instance+"."+head.mutationId)return send(res,200,{instance,unchanged:head.mutationId,revision:head.revision});
      return send(res,200,{instance,head,accepted:pending?syncStore.accepted(pending):null});
     }
     if(req.method==="POST"){

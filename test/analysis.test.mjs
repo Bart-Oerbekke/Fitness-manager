@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {weekSeries,programResults} from "../src/analysis.mjs";
+import {exerciseMetrics} from "../src/core.mjs";
 import {emptyState} from "../src/storage.mjs";
 const today="2026-12-13",monday="2026-12-07";
 test("separates plan dates, actual dates, missing effort, sports and recovery",()=>{
@@ -38,4 +39,9 @@ test("program performance compares like exercises on different days without warm
  const last=weekSeries(db,[],monday,today).at(-1);
  assert.equal(last.volume,520);
  assert.equal(last.sets,2);
+});
+test("overgeslagen oefening telt niet mee voor records of volume",()=>{
+ const session={type:"fitness",date:today,exercises:[{exerciseId:"press",name:"Press",skipped:true,logs:[{done:true,reps:"8",kg:"80"}]}]};
+ assert.deepEqual(exerciseMetrics([session],"press"),[]);
+ assert.equal(weekSeries({...emptyState(),history:[session]},[],monday,today).at(-1).volume,0);
 });

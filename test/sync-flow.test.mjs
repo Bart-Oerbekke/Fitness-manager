@@ -131,3 +131,71 @@ test("owner-only, same-origin API, bounded writes, revision checks and replay",a
  assert.equal((await response.json()).head.revision,1);
  assert.equal((await post({...data,payload:"a".repeat(11*1024*1024)})).status,413);
 });
+
+test("reverting an in-flight write settles the original before sending the newer snapshot",async t=>{
+ const store=setup(t),phone=device(store);
+ await phone.run(true);
+ const pending={mutationId:crypto.randomUUID(),expectedRevision:1,payload:{...emptyState(),events:[event]}};
+ phone.meta.pending=structuredClone(pending);
+ // The queued request had left the browser, then the user undid it offline.
+ assert.deepEqual(phone.state.events,[]);
+ await phone.run(false);
+ assert.equal(store.accepted(pending.mutationId),2);
+ assert.equal(store.read().revision,3);
+ assert.deepEqual(store.read().payload.events,[]);
+ assert.equal(phone.meta.pending,null);
+ assert.throws(()=>store.write(pending),{code:"CONFLICT"});
+});
+test("each independent conflict can be decided separately without reviving an expired change",async t=>{
+ const store=setup(t),a=device(store),b=device(store);
+ const recovery=energy=>[{date:event.date,sleep:3,energy,soreness:1}];
+ a.state.events=[event];a.state.recovery=recovery(3);
+ await a.run(true);await b.run(true);
+ a.state.events=[{...event,minutes:20}];a.state.recovery=recovery(4);
+ b.state.events=[{...event,minutes:30}];b.state.recovery=recovery(5);
+ await a.run(false);
+ await b.run(false);assert.equal(b.conflict,true);
+ b.choice=["server","local"];
+ await b.run(true);await a.run(false);
+ assert.deepEqual(a.state.events,[{...event,minutes:20}]);
+ assert.deepEqual(a.state.recovery,recovery(5));
+ const change={id:"old",type:event.type,date:event.date,from:event.date,to:null};
+ const state={...emptyState(),changes:[change]};
+ assert.deepEqual(reconcile(state,emptyState(),state).payload,emptyState());
+});
+test("rollback or changed storage identity pauses synchronization",async t=>{
+ const store=setup(t),phone=device(store);
+ phone.state.events=[event];await phone.run(true);
+ const first=structuredClone(phone.meta);
+ phone.meta.instance=crypto.randomUUID();
+ await phone.run(false);
+ assert.match(phone.message,/Serverkopie gewijzigd/);
+ phone.meta=first;phone.meta.base.revision=100;
+ await phone.run(false);
+ assert.match(phone.message,/Serverkopie gewijzigd/);
+ assert.equal(store.read().revision,1);
+});
+test("editing one program concurrently cannot combine two regenerated schedules",()=>{
+ const workout={id:"w1",name:"Benen",exercises:[{id:"s",exerciseId:"squat",name:"Squat",equipment:"Barbell",sets:2,reps:"8",kg:"55",ea:false,bodyweight:false,rest:60}]};
+ const plan=day=>({...emptyState(),workouts:[workout],programs:[{
+   id:"p",name:"Kracht",start:event.date,weeks:2,entries:[{workoutId:"w1",days:[day]}],overrides:{}
+ }],events:[{id:"day"+day,type:"fitness",date:"2026-12-1"+day,programId:"p",workoutId:"w1"}]});
+ const result=reconcile(plan(1),plan(2),plan(3),["server"]);
+ assert.equal(result.conflicts[0].key,"all");
+ assert.deepEqual(result.payload,plan(3));
+});
+test("a whole-version choice for double completion keeps only the selected snapshot",async t=>{
+ const store=setup(t),a=device(store),b=device(store);
+ a.state.events=[event];
+ await a.run(true);await b.run(true);
+ const session={...event,eventId:event.id};
+ a.state.history=[{...session,id:"done-a"}];
+ b.state.history=[{...session,id:"done-b"}];
+ b.state.favorites=["b"];
+ await a.run(false);await b.run(false);
+ assert.equal(b.conflict,true);
+ b.choice=["server"];
+ await b.run(true);
+ assert.deepEqual(a.state,b.state);
+ assert.equal(store.read().payload.history.length,1);
+});

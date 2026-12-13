@@ -35,3 +35,26 @@ test("invalid data and local coach metadata cannot enter sync snapshots",t=>{
  assert.equal(store.read(),null);assert.throws(()=>trainingSnapshot(null));
  }finally{store.close()}
 });
+
+test("owner mismatch, missing lists, duplicate completions and damaged payloads fail closed",async t=>{
+ const {DatabaseSync}=await import("node:sqlite");
+ const path=fixture(t),owner="account-a";
+ let store=openSyncStore(path,owner);
+ const complete={...event,eventId:"one"};
+ assert.throws(()=>trainingSnapshot({...emptyState(),history:[complete,{...complete,id:"other"}]}),{code:"INVALID"});
+ assert.throws(()=>trainingSnapshot({...emptyState(),recovery:undefined}),{code:"INVALID"});
+ store.write({expectedRevision:0,mutationId:m(1),payload:emptyState()});
+ store.write({expectedRevision:1,mutationId:m(2),payload:{...emptyState(),events:[event]}});
+ store.close();
+ assert.throws(()=>openSyncStore(path,"account-b"),/eigenaar/);
+ const file=new DatabaseSync(path);
+ file.prepare("UPDATE snapshots SET payload=? WHERE id=1").run(JSON.stringify(emptyState()));
+ file.close();
+ store=openSyncStore(path,owner);
+ try{
+  assert.throws(()=>store.read(),{code:"CORRUPT"});
+  assert.throws(()=>store.write({expectedRevision:2,mutationId:m(3),payload:emptyState()}),{code:"CORRUPT"});
+  assert.equal(store.previous().revision,1);
+  assert.equal(store.accepted(m(3)),null);
+ }finally{store.close()}
+});

@@ -1,4 +1,8 @@
-# Personal VM authentication transfer — development only
+# Privéserver van Fitness Manager
+
+De privé-PWA gebruikt de bestaande persoonlijke Tailscale-identiteit en ChatGPT-sessie op bart-ai. Voor de synchronisatie in de ontwikkelversie is geen nieuwe aanmelding bij de coach nodig. Voer de historische eenmalige overdracht hieronder niet opnieuw uit. De trainingsdatabase staat buiten de checkout en de SDK-map. Zie [audit en herstel](../AUDIT-020.md) voor de procedure en de grenzen van deze versie.
+
+## Oorspronkelijke inrichting van de eenmalige overdracht
 
 Same Fitness Manager client and same selected personal account; OpenAI's official self-hosted VM procedure: https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms
 
