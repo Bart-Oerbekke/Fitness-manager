@@ -214,3 +214,9 @@ Progressie gebruikt één blauwe weekgrafiek zonder legenda. Op dagen zonder spo
 ## Dev.11.3 — dagkaart
 
 De kaart [toont de situatie van vandaag](docs/dev-11-3/README.md). Op een lege dag staat onder de kop een lichte planningsknop. Een open of voltooide training heeft een blauwe actieknop. Onderaan de kaart staat de coach met een klein stericoon, één korte vraag en een pijl. De hele rij opent de coach. De vraag wisselt tussen een lege dag, een geplande activiteit, een lopende training en een voltooid resultaat. Latere afspraken staan achter de uitklapbare rij. Deze rij vervalt als er geen extra inhoud is.
+
+## Dev.12 — [Coach en ontwerp](docs/dev-12/README.md)
+
+De coach gebruikt de rustige basis van Vandaag. De blauwe accentkleur, lichte vlakken, dunne randen, afrondingen, tussenruimte en minimale aanraakdoelen zijn vastgelegd in CSS-variabelen. Instellingen, de gesprekskiezer en het voorstel delen kaart-, knop- en invoerstijlen. Compacte planningsvelden en de bediening van actieve trainingen houden hun eigen maten.
+
+Op de telefoon blijft de invoer onder het gesprek staan, boven de navigatie of het toetsenbord. Alleen de gespreksgeschiedenis schuift. De titelbalk geeft toegang tot geschiedenis, opties en instellingen. Vanaf 1000 px staan de gesprekken en persoonlijke context naast het gesprek. De gebruiker kan teruglezen en naar het laatste bericht springen. Een workoutkaart vermeldt de naam, duur, omvang en opslagstatus. Sets, rust en planningsacties verschijnen na openen.

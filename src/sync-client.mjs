@@ -6,7 +6,8 @@ const unavailable = "Privéserver onbereikbaar · wijzigingen blijven lokaal";
 const token = value => typeof value === "string" && /^[a-zA-Z0-9_-]{16,128}$/.test(value);
 function stop(message) { throw Object.assign(Error(message), {display:true}); }
 
-export async function exchange(meta,write=false,previous=false) {
+const training={path:"/api/sync",empty:emptyState,project:trainingOnly,merge:reconcile,validate:validateTraining};
+export async function exchange(meta,write=false,previous=false,domain=training) {
   const headers = {"X-FM-Request":"sync-v1"};
   if(meta?.pending) headers["X-FM-Mutation"]=meta.pending.mutationId;
   else if(meta?.base) headers["X-FM-Head"]=meta.instance+"."+meta.base.mutationId;
@@ -16,7 +17,7 @@ export async function exchange(meta,write=false,previous=false) {
     options.method="POST";
     options.body=JSON.stringify({...meta.pending,instance:meta.instance});
   }
-  const response=await fetch(previous?"/api/sync/previous":"/api/sync",options);
+  const response=await fetch(domain.path+(previous?"/previous":""),options);
   if(response.status===409) stop("Andere wijziging ontvangen · opnieuw vergelijken");
   if(response.status===403) stop("Controleer je Tailscale-account");
   if([413,422].includes(response.status)) stop("Controleer de lokale gegevens en exporteer een back-up");
@@ -30,14 +31,14 @@ export async function exchange(meta,write=false,previous=false) {
   if(data.head!==null){
     const head=data.head;
     if(!Number.isSafeInteger(head.revision)||head.revision<1||!token(head.mutationId)) stop("Ongeldige revisie");
-    head.payload=validateTraining(head.payload);
+    head.payload=domain.validate(head.payload);
   }
   return data;
 }
 
 // Only the last unsent cumulative state needs to be queued. Once sent, the exact
 // envelope stays durable until its receipt is observed, even across a reload.
-export function createSyncClient({read,commit,review,status,request=exchange}) {
+export function createSyncClient({read,commit,review,status,domain=training,request=(meta,write)=>exchange(meta,write,false,domain)}) {
   let running=false;
   async function run(manual=false){
     const start=read();
@@ -48,7 +49,7 @@ export function createSyncClient({read,commit,review,status,request=exchange}) {
     try {
       const current=start.meta;
       let local;
-      try{ local=trainingOnly(start.state); }
+      try{ local=domain.project(start.state); }
       catch{ stop("Lokale gegevens vereisen controle · exporteer een back-up"); }
       if(manual)status("Gegevens vergelijken…");
       const {head,instance,accepted}=await request(current);
@@ -63,8 +64,8 @@ export function createSyncClient({read,commit,review,status,request=exchange}) {
         if(accepted!==pending.expectedRevision+1 || !head || accepted>head.revision)stop("Onverwachte ontvangstbevestiging");
         base={revision:accepted,mutationId:pending.mutationId,payload:pending.payload};
       }
-      const remote=head?.payload??emptyState();
-      const compare=choice=>reconcile(base?.payload??emptyState(),local,remote,choice);
+      const remote=head?.payload??domain.empty();
+      const compare=choice=>domain.merge(base?.payload??domain.empty(),local,remote,choice);
       if(current && !pending && current.base && head && current.base.mutationId===head.mutationId && equal(local,remote)){
         status("Gesynchroniseerd · revisie "+head.revision);
         return;

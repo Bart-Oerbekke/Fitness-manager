@@ -36,6 +36,19 @@ try{
  await c.restore(c.revision,await c.migration());
  c.close();c=await openLocalStore({name,legacyRaw:raw});
  check(c.sync===null && c.state.events[0].minutes===60,"restoring disconnects sync");
+ const legacyChat={profile:{goal:"Kracht",level:"",gymDays:"",teamDays:"",equipment:"",minutes:60},turns:[{id:"old",question:"Hoe?",advice:"Rust.",workout:null,savedWorkoutId:null}]};
+ await c.checkpoint(c.revision,meta,{...c.state,coachChat:legacyChat});
+ c.close();c=await openLocalStore({name,legacyRaw:raw});
+ check(c.state.coachChat.threads[0].turns[0].id==="old"&&c.state.coachChat.selected==="old","legacy conversation migration");
+ check((await c.originalCoachState()).coachChat.turns[0].advice==="Rust.","original conversation retained");
+ const before=c.revision,link={instance:crypto.randomUUID(),base:null,pending:null};
+ await c.coachCheckpoint(before,"profile",link,c.state,"initial");
+ c.close();c=await openLocalStore({name,legacyRaw:raw});
+ check((await c.originalCoachState("profile")).coachChat.threads[0].id==="old","scope copy retained");
+ check(c.revision===before+1&&c.coachSync.profile.instance===link.instance&&c.sync.instance===meta.instance,"independent sync and one-time migration");
+ await c.restore(c.revision,await c.originalCoachState());
+ c.close();c=await openLocalStore({name,legacyRaw:raw});
+ check(!c.sync&&!c.coachSync.profile&&c.state.coachChat.threads.length===1,"restored legacy backup resets links");
  c.close();let diverged=false;
  try{await openLocalStore({name,legacyRaw:JSON.stringify(emptyState())})}catch(e){diverged=!!e.recovery}
  check(diverged,'legacy divergence not detected');

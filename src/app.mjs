@@ -1,3 +1,5 @@
+import {coachViews} from "./coach-view.mjs";
+import {coachDomain,coachScopes,applyCoachUpdate} from "./coach-sync.mjs";
 import {weekSeries,programResults} from "./analysis.mjs";
 import {createSyncClient,exchange} from "./sync-client.mjs";
 import {equal,trainingOnly} from "./sync-data.mjs";
@@ -6,7 +8,7 @@ import {duplicateRound,insertSessionSet,nextTrainingSet,footballCoachPrompt,pars
 import {library} from './library.mjs';
 import {createPrivateCoach} from './private-coach.mjs';
 import {isKeyboardOpen,motionDuration,feedback,activeSetSummary,revealFocusedField} from './iphone-ux.mjs';
-import {prepareCoachPlan,emptyCoachChat,validateCoachProfile,coachChatPrompt,parseCoachChatReply,buildCoachWorkout,coachExerciseLabel,COACH_MAX_TURNS} from './coach-chat.mjs';
+import {prepareCoachPlan,workspace,activeThread,activeDraft,referencedAdvice,newThread,appendReply,validateCoachProfile,coachChatPrompt,parseCoachChatReply,buildCoachWorkout,coachExerciseLabel} from './coach-chat.mjs';
 import {getExerciseDetail,exerciseDetails} from './exercise-details.mjs';
 import {LEGACY_KEY,emptyState,openLocalStore,createSaveQueue} from './storage.mjs';
 import {readImportCandidates,backupSummary,MAX_IMPORT_BYTES,createVisibleTicker,createUpdateGate} from './foundation.mjs';
@@ -33,7 +35,7 @@ function storageStatus(){
   const info=$("storage-detail"),status=failed?"Opslagfout":pending?"Bezig met opslaan":booted?"Opgeslagen op dit apparaat":"Laden…";if(info&&info.textContent!==status)info.textContent=status;
 }
 function downloadJSON(value,name){
-  const blob=new Blob([JSON.stringify(value,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  const blob=new Blob([JSON.stringify(value)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function exportRecovery(){
@@ -68,7 +70,7 @@ function rememberView(){
 let schemaTab="programs",workoutSearch="",historyDraft=null,historyReplace=-1,historyOrigin="history";
 let previewBack="schemas",previewProgram=null,trainingBack="today",historyBack="history",progressBack="progress";
 let page="today",selected=dateToday(),week=monday(selected),draft=null,programDraft=null,opened=null,activeCell=null,expanded=new Set(),libraryReturn=false,filters={q:"",m:"",e:""},editSession=null,detailId=null,selectedExercise=null;
-function save(){if(!queue||storageError||queue.status.failure)return false;queue.enqueue(db);if(store.sync){syncStatus("Lokaal opslaan · synchronisatie volgt");scheduleSync()}return true}
+function save(){if(!queue||storageError||queue.status.failure)return false;queue.enqueue(db);if(store.sync){syncStatus("Lokaal opslaan · synchronisatie volgt")}scheduleSync();return true}
 let navigationAnimation=null;
 function go(p,restore=false,direction=restore?"back":"forward"){
  const root=$("app"),previous=root.dataset.viewKey;rememberView();page=p;activeCell=null;
@@ -103,7 +105,7 @@ function program(pid){return db.programs.find(p=>p.id===pid)}
 function eventTemplate(e){const w=workout(e.workoutId),p=program(e.programId);if(!w)return null;const overrides=p?.overrides?.[w.id]?.[e.week]||{};return {...w,exercises:w.exercises.map(x=>({...x,...overrides[x.id],...e.overrides?.[x.id]}))}}
 // Local inline line icons: no requests, fonts or dependencies.
 function uiIcon(name){const paths={clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l-3 3"/>',sparkles:'<path d="m10 3 2.5 6.5L19 12l-6.5 2.5L10 21l-2.5-6.5L1 12l6.5-2.5L10 3zM19 3v4m-2-2h4"/>',coach:'<path d="M20 11.5a8 8 0 0 1-8 8c-1.5 0-3-.4-4.2-1.1L3 20l1.5-4.5A8 8 0 1 1 20 11.5z"/>',dumbbell:'<path d="M8 12h8M3 9v6m18-6v6"/><rect x="5" y="6" width="3" height="12" rx="1"/><rect x="16" y="6" width="3" height="12" rx="1"/>',filter:'<path d="M4 7h16M7 12h10m-7 5h4"/><circle cx="8" cy="7" r="1.5" fill="currentColor"/><circle cx="15" cy="12" r="1.5" fill="currentColor"/>',today:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',agenda:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h2m4 0h2m-8 4h2m4 0h2"/>',schemas:'<rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M9 11h6m-6 4h6m-6 3h4"/>',progress:'<path d="m3 17 6-6 4 4 8-9m-6 0h6v6"/>',settings:'<path d="M10 3h4l.6 2.6 1.6.9 2.6-.8 2 3.5-2 1.8v2l2 1.8-2 3.5-2.6-.8-1.6.9L14 21h-4l-.6-2.6-1.6-.9-2.6.8-2-3.5 2-1.8v-2l-2-1.8 2-3.5 2.6.8 1.6-.9z"/><circle cx="12" cy="12" r="3"/>',library:'<path d="M4 4h4v16H4zM11 4h4v16h-4zM18 5l3-1 4 15-3 1z" transform="translate(0 0) scale(.9)"/>',chevron:'<path d="m9 18 6-6-6-6"/>',play:'<circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/>',back:'<path d="m15 18-6-6 6-6"/>',more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',minus:'<path d="M5 12h14"/>',edit:'<path d="m15 5 4 4M4 20l4-1 12-12-4-4L4 15z"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>',archive:'<rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v12h14V8m-10 4h6"/>',trash:'<path d="M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>',history:'<path d="M3 12a9 9 0 1 0 3-7M3 4v8h8m1-5v5l4 2"/>',check:'<path d="m5 12 4 4L19 6"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.2"/>',up:'<path d="m6 14 6-6 6 6"/>',down:'<path d="m6 10 6 6 6-6"/>',restore:'<path d="M4 4v6h6M4 10a8 8 0 1 1 2 8"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',upload:'<path d="M12 16V4m-5 5 5-5 5 5M4 16v5h16v-5"/>',plus:'<path d="M12 5v14M5 12h14"/>',fitness:'<path d="m6 6 12 12M4 9l5-5M2 7l5-5m8 18 5-5m-3 7 5-5"/>',football:'<circle cx="12" cy="12" r="9"/><path d="m12 7 5 4-2 5H9l-2-5zM12 3v4m9 5-4-1m0 8-2-3m-8 3 2-3m-6-4 4-1"/>',match:'<path d="M8 21h8m-4-5v5M7 4h10v5a5 5 0 0 1-10 0zm0 1H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4"/>',other:'<path d="M3 12h4l3-7 4 14 3-7h4"/>'};return '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(paths[name]||paths.other)+'</svg>'}
-function render(){const root=$("app"),sameView=root.dataset.view===page,previousScroll=window.scrollY,accessory=$("accessory"),moreOpen=sameView&&root.querySelector(".reference-more")?.open;if(root.contains(accessory)){accessory.hidden=true;document.body.append(accessory)}activeCell=null;const views={coach:coachView,exerciseDetail,historyEditor,today,agenda,schemas,programView,builder,libraryView,preview,training,history,historyDetail,progress,progressDetail,exerciseProgress,settings};$("app").dataset.view=page;$("app").innerHTML=(loadError?'<p class="notice">Opslagfout: alleen bekijken; exporteer bestaande gegevens voordat je opslag wist.</p>':'')+views[page]();if(moreOpen&&root.querySelector(".reference-more"))root.querySelector(".reference-more").open=true;const nav=[["today","Vandaag"],["agenda","Planning"],["schemas","Training"],["progress","Progressie"],["coach","Coach"]],activeTab=page==="settings"?settingsBack:page==="coach"?"coach":page==="programView"||page==="libraryView"||page==="exerciseDetail"?"schemas":page==="history"||page==="progressDetail"?"progress":page==="historyDetail"?(historyBack==="today"||historyBack==="agenda"?historyBack:historyBack==="programView"?"schemas":historyBack==="exerciseProgress"&&["libraryView","exerciseDetail"].includes(progressBack)?"schemas":"progress"):page==="exerciseProgress"?(["libraryView","exerciseDetail"].includes(progressBack)?"schemas":"progress"):page;$("nav").className=["coach","today","agenda","schemas","programView","libraryView","exerciseDetail","history","historyDetail","progress","progressDetail","exerciseProgress","settings"].includes(page)&&!libraryReturn?"navvisible":"workspace-nav";if($("nav").dataset.tab!==activeTab){$("nav").dataset.tab=activeTab;$("nav").innerHTML=nav.map(([p,n])=>b(uiIcon(p==="schemas"?"dumbbell":p)+'<span>'+n+'</span>',p==="coach"?"coach-open":"nav",activeTab===p?"active":"",'data-page="'+p+'" '+(activeTab===p?'aria-current="page"':""))).join("")}root.dataset.viewKey=viewKey(page);updateAccessory();syncTicker();if(sameView&&Math.abs(window.scrollY-previousScroll)>1)window.scrollTo(0,previousScroll)}
+function render(){rememberChatPosition();const root=$("app"),sameView=root.dataset.view===page,previousScroll=window.scrollY,accessory=$("accessory"),moreOpen=sameView&&root.querySelector(".reference-more")?.open;if(root.contains(accessory)){accessory.hidden=true;document.body.append(accessory)}activeCell=null;const views={coach:coachView,exerciseDetail,historyEditor,today,agenda,schemas,programView,builder,libraryView,preview,training,history,historyDetail,progress,progressDetail,exerciseProgress,settings};$("app").dataset.view=page;$("app").innerHTML=(loadError?'<p class="notice">Opslagfout: alleen bekijken; exporteer bestaande gegevens voordat je opslag wist.</p>':'')+views[page]();if(moreOpen&&root.querySelector(".reference-more"))root.querySelector(".reference-more").open=true;const nav=[["today","Vandaag"],["agenda","Planning"],["schemas","Training"],["progress","Progressie"],["coach","Coach"]],activeTab=page==="settings"?settingsBack:page==="coach"?"coach":page==="programView"||page==="libraryView"||page==="exerciseDetail"?"schemas":page==="history"||page==="progressDetail"?"progress":page==="historyDetail"?(historyBack==="today"||historyBack==="agenda"?historyBack:historyBack==="programView"?"schemas":historyBack==="exerciseProgress"&&["libraryView","exerciseDetail"].includes(progressBack)?"schemas":"progress"):page==="exerciseProgress"?(["libraryView","exerciseDetail"].includes(progressBack)?"schemas":"progress"):page;$("nav").className=["coach","today","agenda","schemas","programView","libraryView","exerciseDetail","history","historyDetail","progress","progressDetail","exerciseProgress","settings"].includes(page)&&!libraryReturn?"navvisible":"workspace-nav";if($("nav").dataset.tab!==activeTab){$("nav").dataset.tab=activeTab;$("nav").innerHTML=nav.map(([p,n])=>b(uiIcon(p==="schemas"?"dumbbell":p)+'<span>'+n+'</span>',p==="coach"?"coach-open":"nav",activeTab===p?"active":"",'data-page="'+p+'" '+(activeTab===p?'aria-current="page"':""))).join("")}root.dataset.viewKey=viewKey(page);if(page==="coach")mountChat();updateAccessory();syncTicker();if(sameView&&Math.abs(window.scrollY-previousScroll)>1)window.scrollTo(0,previousScroll)}
 function calendarStats(){const s=weekSummary(visibleEvents(db,dateToday()),db.history,db.workouts,week),n=Object.values(s).reduce((a,x)=>a+x.actualMinutes,0),p=Object.values(s).reduce((a,x)=>a+x.plannedMinutes,0),u=Object.values(s).reduce((a,x)=>a+x.unknownDuration,0);return '<section class="week-stats"><div class="row between"><strong>Weekoverzicht</strong><small>'+h(dateLabel(week,{day:"numeric",month:"short"}))+" – "+h(dateLabel(dateAdd(week,6),{day:"numeric",month:"short"}))+'</small></div><div class="week-stats-grid">'+Object.entries(types).map(([k,label])=>{const t=s[k]||{planned:0,completed:0};return '<div class="'+k+'"><i></i><small>'+h(k==="football"?"Training":k==="match"?"Wedstrijd":k==="other"?"Overig":label)+'</small><strong>'+(t.planned+t.completed)+'</strong></div>'}).join("")+'</div><div class="row between"><small>Gedaan · '+n+' min</small><small>Nog gepland · '+p+' min'+(u?" + "+u+" zonder duur":"")+'</small></div></section>'}
 function calendarList(d){return calendarDisplayItems(visibleEvents(db,dateToday()),db.history,db.workouts,d,db.active)}
 function dateLabel(d,options){return new Date(d+"T12:00:00").toLocaleDateString("nl-NL",options)}
@@ -263,18 +265,195 @@ function quickStartCard(planned){
 
 
 const coachLabels={fixed:"Voetbal eerst",rest:"Herstel / beperken",review:"Bestaande fitness beoordelen",unknown:"Agenda controleren",ready:"Krachttraining mogelijk",candidate:"Optionele krachttraining"};
-let coachQuestion="",coachResponse="",coachStatus="";
+let coachResponse="",coachStatus="";
 
 let desktopCoachSession=null,desktopCoachModels=[],desktopCoachModel="",desktopCoachBusy=false,desktopCoachError="",coachCheckedAt=0;
 const privateCoach=createPrivateCoach(window.location);
 const desktopCoach=()=>window.fmCoach||privateCoach||null;
 const COACH_CONSENT_KEY="fm-coach-context-consent-v2";
 let coachPendingQuestion="",coachConsentOverride=null,coachConsentEpoch=0;
-function coachChat(){return db.coachChat||emptyCoachChat()}
+
 function coachConsent(){if(coachConsentOverride!==null)return coachConsentOverride;try{return localStorage.getItem(COACH_CONSENT_KEY)==="yes"}catch{return false}}
 function setCoachConsent(value){coachConsentEpoch++;coachConsentOverride=value;try{if(value)localStorage.setItem(COACH_CONSENT_KEY,"yes");else localStorage.removeItem(COACH_CONSENT_KEY);coachConsentOverride=null}catch{}}
-function coachContextNotice(){return "Bij verzenden deelt Fitness Manager je vraag, sportprofiel, agenda met wijzigingen, vier weken belasting, maximaal 14 recente trainingslogs, herstel en de laatste 6 gesprekken (vraag en antwoord) met ChatGPT via de gekoppelde verbinding. Alleen bij jouw eigen verzendactie. Je kunt dit intrekken in Instellingen. De laatste 30 vraag-antwoordparen blijven lokaal bewaard en zitten in je back-up."}
-function coachSharingPanel(){return '<p class="form-hint">'+h(coachConsent()?"Trainingscontext delen: toegestaan.":"Trainingscontext delen: niet toegestaan.")+'</p>'+b(coachConsent()?"Toestemming intrekken":"Toestemming instellen",coachConsent()?"coach-revoke":"coach-consent","outline full")+'<small>'+h(coachContextNotice())+'</small>'+b("Sportprofiel","coach-profile","quiet full")+b("Chatgeschiedenis wissen","coach-clear","quiet full",(desktopCoachBusy?"disabled":""))+'<a class="coach-external" href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">ChatGPT-gebruik beheren</a>'}
+const coachUI=coachViews({h,b,icon:uiIcon});
+let threadQuery="",threadArchive=false;
+const positions=new Map();
+function space(){
+ if(!db.coachChat?.threads)db.coachChat=workspace(db.coachChat);
+ return db.coachChat;
+}
+function currentChat(){return activeThread(space())}
+function coachChat(){return {profile:space().profile,turns:currentChat()?.turns||[]}}
+function coachInput(){return activeDraft(space())?.text||""}
+function writeDraft(text,unlink=false){
+ if(coachPendingQuestion||currentChat()?.archived)return;
+ const state=space();
+ if(!currentChat()){
+  newThread(state,id());
+  const list=document.querySelector(".coach-messages");
+  if(list)list.dataset.thread=state.selected;
+ }
+ const hadDraft=!!activeDraft(state);
+ let draft=activeDraft(state);
+ if(!draft){draft={id:state.selected,text:"",source:null};state.drafts.push(draft)}
+ draft.text=text;
+ if(unlink)draft.source=null;
+ if(!text&&!draft.source)state.drafts=state.drafts.filter(d=>d!==draft);
+ if(hadDraft!==!!activeDraft(state))updateThreads();
+ save();
+}
+function coachSheet(title,body){
+ showDialog(title,body,()=>{});
+ $("dialog-form").querySelector('[type=submit]').hidden=true;
+ $("dialog-form").querySelector(".dialog-cancel").textContent="Sluiten";
+}
+function threadPicker(){
+ coachSheet("Gesprekken",coachUI.library(space(),threadQuery,threadArchive,coachPendingQuestion?"disabled":"",true));
+}
+function updateThreads(){
+ const list=document.querySelector(".thread-items");
+ if(list)list.innerHTML=coachUI.list(space(),threadQuery,threadArchive,coachPendingQuestion?"disabled":"");
+}
+function threadOptions(){
+ const t=currentChat(),locked=coachPendingQuestion?"disabled":"";
+ coachSheet("Gespreksopties",'<div class="action-menu">'+menuAction("plus","Nieuw gesprek","chat-new",locked)+
+   (t?menuAction("edit","Naam wijzigen","chat-rename",locked)+
+    menuAction(t.archived?"restore":"archive",t.archived?"Gesprek herstellen":"Archiveren","chat-archive",locked):"")+
+   menuAction("info","Mijn context","chat-context")+
+   (!desktopCoach()&&!t?.archived?menuAction("copy","Handmatig delen","coach-export"):"")+
+   (t?menuAction("trash","Gesprek verwijderen","coach-clear",locked,true):"")+'</div>');
+}
+function selectChat(key,reference=null){
+ if(coachPendingQuestion)return;
+ const state=space();
+ if(key&&!state.threads.some(t=>t.id===key))return;
+ rememberChatPosition();
+ if($("dialog").open)$("dialog").close();
+ if(key)state.selected=key;
+ else newThread(state,id(),reference);
+ threadQuery="";threadArchive=currentChat().archived;
+ desktopCoachError="";coachResponse="";coachStatus="";
+ save();render();
+ if(!key)$("coach-question")?.focus({preventScroll:true});
+}
+function renameThread(){
+ const t=currentChat();if(!t||coachPendingQuestion)return;
+ showDialog("Naam wijzigen",field("Gespreksnaam","title",t.title,"text",'required maxlength="100" pattern=".*\\S.*"'),f=>{
+  const title=f.get("title").trim();if(!title||currentChat()!==t)return;
+  t.title=title;save();render();
+ });
+ $("dialog-form").querySelector('[type=submit]').textContent="Opslaan";
+}
+function archiveThread(){
+ const t=currentChat();if(!t||coachPendingQuestion)return;
+ $("dialog").close();
+ t.archived=!t.archived;
+ threadArchive=false;threadQuery="";
+ if(t.archived)space().selected=space().threads.find(item=>!item.archived)?.id??null;
+ save();render();
+}
+function coachClear(){
+ const t=currentChat();
+ if(!t||desktopCoachBusy)return;
+ showDialog("Gesprek verwijderen",'<p>“'+h(t.title)+'” en het concept verwijderen? Je workouts en profiel blijven bewaard.'+
+  (store.coachSync.threads?" De verwijdering wordt ook gesynchroniseerd.":"")+'</p>',()=>{
+  if(currentChat()!==t||desktopCoachBusy)return;
+  const state=space();
+  state.threads=state.threads.filter(item=>item!==t);
+  state.drafts=state.drafts.filter(d=>d.id!==t.id);
+  state.selected=state.threads.find(item=>!item.archived)?.id??null;
+  positions.delete(t.id);threadQuery="";threadArchive=false;coachResponse="";
+  save();render();
+ });
+ $("dialog-form").querySelector("[type=submit]").textContent="Verwijderen";
+}
+function rememberChatPosition(){
+ const list=document.querySelector(".coach-messages");
+ if(!list)return;
+ const nearEnd=list.scrollHeight-list.clientHeight-list.scrollTop<36;
+ positions.set(list.dataset.thread,nearEnd?null:list.scrollTop);
+ const jump=document.querySelector(".jump-end");
+ if(jump)jump.hidden=nearEnd;
+}
+function scrollCoachEnd(){
+ const list=document.querySelector(".coach-messages");
+ if(list){list.scrollTop=list.scrollHeight;rememberChatPosition()}
+}
+function pinnedHistory(){
+ const list=document.querySelector(".coach-messages");
+ return list&&list.scrollHeight-list.clientHeight-list.scrollTop<36?list:null;
+}
+function sizeComposer(){
+ const input=$("coach-question");
+ if(!input)return;
+ const pinned=pinnedHistory();
+ input.style.height="auto";
+ input.style.height=Math.min(128,input.scrollHeight+2)+"px";
+ if(pinned)pinned.scrollTop=pinned.scrollHeight;
+}
+function mountChat(){
+ const list=document.querySelector(".coach-messages");
+ if(!list)return;
+ list.dataset.thread=space().selected||"";
+ const input=$("coach-question");
+ if(input&&!input.readOnly){
+  input.value=coachInput();
+  input.setSelectionRange(input.value.length,input.value.length);
+ }
+ sizeComposer();
+ list.scrollTop=positions.get(list.dataset.thread)??list.scrollHeight;
+ list.addEventListener("scroll",rememberChatPosition);
+ rememberChatPosition();
+}
+function coachContextNotice(){
+ return "Bij verzenden deel je met ChatGPT je vraag, sportprofiel, herstel, planning en wijzigingen, vier weken belasting, maximaal 14 recente trainingen en de laatste zes vragen en antwoorden van dit gesprek. Een gekozen eerder advies gaat alleen mee als je het zelf toevoegt.";
+}
+function coachSharingPanel(){
+ return '<p class="form-hint">'+h(coachConsent()?"Trainingscontext delen toegestaan op dit apparaat.":"Nog geen toestemming op dit apparaat.")+'</p>'+
+ b(coachConsent()?"Toestemming intrekken":"Toestemming instellen",coachConsent()?"coach-revoke":"coach-consent","outline full")+
+ '<small>'+h(coachContextNotice())+'</small>';
+}
+const MODEL_KEY="fm-coach-model";
+try{desktopCoachModel=localStorage.getItem(MODEL_KEY)||""}catch{}
+function coachSettings(){
+ const s=desktopCoachSession,sharing=s?.status==="connected"&&s.sharing===true,disabled=desktopCoachBusy?"disabled":"";
+ const connection=privateCoach?b("Verbinding controleren","coach-native-refresh","quiet",disabled):sharing?
+ b("Verbinding verbreken","coach-native-disconnect","quiet",disabled):b(s?.status==="connected"?"Gebruik abonnement toestaan":"Verder met ChatGPT",s?.status==="connected"?"coach-native-reconsent":"coach-native-connect","outline full",disabled);
+ const model=sharing&&desktopCoachModels.length?'<label for="coach-model">Model</label><select id="coach-model" '+disabled+'>'+
+ desktopCoachModels.map(m=>'<option value="'+h(m.slug)+'" '+(m.slug===desktopCoachModel?"selected":"")+'>'+h(m.displayName)+'</option>').join("")+'</select>':"";
+ const connectionInfo=desktopCoach()?'<div class="row between wrap"><span role="status" class="coach-connection" data-connected="'+sharing+'">'+
+ h(!navigator.onLine?"Offline":desktopCoachBusy?"Bezig…":sharing?"ChatGPT verbonden":coachCheckedAt?"Niet verbonden":"Nog niet gecontroleerd")+'</span>'+connection+'</div>'+
+ (desktopCoachError?'<p role="alert">'+h(desktopCoachError)+'</p>':"")+model+
+ '<a class="coach-external" href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">ChatGPT-gebruik beheren</a>':"";
+ return card("Coach",'<div class="coach-settings">'+connectionInfo+b("Sportprofiel","coach-profile","outline full",disabled)+
+ (desktopCoach()?coachSharingPanel()+b("Bekijk gedeelde gegevens","coach-privacy","quiet full"):"")+
+ (store.hasCoachBackup?b("Back-up van vóór dev.12 exporteren","chat-backup","quiet full"):"")+'</div>');
+}
+function coachContext(){
+ const date=dateToday(),plan=footballCoachWeek(db,date),current=plan.days[0],r=db.recovery.find(x=>x.date===date);
+ const profile=space().profile;
+ const days=plan.days.map(d=>'<div class="coach-day"><small>'+h(dateLabel(d.date,{weekday:"short",day:"numeric",month:"short"}))+'</small><div><strong>'+
+  h(coachLabels[d.level])+'</strong>'+d.fixed.map(e=>'<small>'+h(e.name||types[e.type])+'</small>').join("")+'<small>'+h(d.reason)+'</small></div></div>').join("");
+ const recovery=r?[["Slaap",r.sleep],["Energie",r.energy],["Spierpijn",r.soreness]].map(([k,v])=>'<div class="metric-line"><span>'+k+'</span><strong>'+v+'/5</strong></div>').join(""):"";
+ return '<h2>Mijn context</h2><section class="context-section"><h3>Sportprofiel</h3>'+
+  (profile.goal?'<p>'+h(profile.goal)+'</p>':"")+'<small>'+h([profile.level,profile.equipment,profile.minutes+" min"].filter(Boolean).join(" · "))+'</small>'+
+  b("Profiel bewerken","coach-profile","context-action",desktopCoachBusy?"disabled":"")+'</section>'+
+  '<section class="context-section"><h3>Herstel vandaag</h3>'+recovery+
+  b(r?"Herstel bijwerken":"Herstel invullen","recovery","context-action")+'</section>'+
+  '<section class="context-section"><h3>Afgelopen 7 dagen</h3><div class="metric-line">Sporttijd<strong>'+plan.actualMinutes+' min</strong></div>'+
+  '<div class="metric-line">Werksets<strong>'+plan.workSets+'</strong></div></section>'+
+  '<section class="context-section"><h3>'+h(coachLabels[current.level])+'</h3><p>'+h(current.reason)+'</p>'+
+  '<details><summary>Komende 7 dagen</summary>'+days+'</details>'+
+  (current.level==="ready"?b("Lokaal krachtvoorstel","coach-draft","outline full"):"")+
+  b("Planning openen","nav","context-action",'data-page="agenda"')+'</section>';
+}
+function coachView(){
+ const desktop=desktopWidth.matches;
+ return coachUI.screen({space:space(),archived:threadArchive,query:threadQuery,desktop,context:desktop?coachContext():"",
+  busy:desktopCoachBusy,pending:coachPendingQuestion,error:desktopCoachError,online:navigator.onLine!==false,
+  sharing:desktopCoachSession?.sharing===true,ready:!!desktopCoachModel,direct:!!desktopCoach()});
+}
+
 function coachWeeks(workout){
  if(!workout.weeks)return "";
  return '<div class="coach-weeks">'+workout.weeks.map((week,index)=>
@@ -299,7 +478,7 @@ function planCoachWorkout(turnId){
     db.workouts.push(plan.workout);
     if(plan.program)db.programs.push(plan.program);
     db.events.push(...plan.events);
-    db.coachChat={...coachChat(),turns:coachChat().turns.map(t=>t.id===turnId?{...t,savedWorkoutId:plan.workout.id}:t)};
+    turn.savedWorkoutId=plan.workout.id;
     selected=plan.events[0].date;week=monday(selected);
     save();go("agenda");
    });
@@ -311,19 +490,26 @@ function planCoachWorkout(turnId){
 function coachWorkoutCard(t){
  if(!t.workout)return "";
  const w=t.workout;
- return '<section class="coach-workout"><strong>'+h(w.name)+'</strong><small>Circa '+w.minutes+' min · voorwaardelijk workouttemplate</small>'+w.exercises.map(e=>{const c=coachExerciseLabel(e.exerciseId);return '<div class="coach-exercise"><strong>'+h(c.name)+'</strong><small>'+e.sets+' × '+e.reps+(c.each?" ea":"")+' · '+e.rest+' sec rust</small></div>'}).join("")+'<small>Geen automatisch trainingsmoment. Warming-up/cooling-down zijn niet automatisch als oefeningen opgenomen. Controleer op de dag zelf je herstel en voetbalagenda.</small>' +coachWeeks(w)+(t.savedWorkoutId?"":b(w.weeks?"Programma beoordelen en plannen":"Workout beoordelen en plannen","coach-plan","primary full",'data-id="'+h(t.id)+'" '+(desktopCoachBusy||db.active?"disabled":"")))+b(t.savedWorkoutId?"Toegevoegd aan workouts":"Toevoegen aan workouts","coach-save-workout","outline full",'data-id="'+h(t.id)+'" '+(t.savedWorkoutId||desktopCoachBusy?"disabled":""))+'</section>';
-}
-function scrollCoachEnd(){const messages=document.querySelector(".coach-messages");if(messages)messages.scrollTop=messages.scrollHeight}
-function desktopCoachPanel(){
- const s=desktopCoachSession,sharing=s?.status==="connected"&&s.sharing===true,disabled=desktopCoachBusy?"disabled":"",chat=coachChat(),online=navigator.onLine!==false;
- const connection=privateCoach?b("Verbinding controleren","coach-native-refresh","quiet",disabled):sharing?b("Verbinding verbreken","coach-native-disconnect","quiet",disabled):b(s?.status==="connected"?"Gebruik abonnement toestaan":"Verder met ChatGPT",s?.status==="connected"?"coach-native-reconsent":"coach-native-connect","outline full",disabled);
- const messages=chat.turns.map(t=>'<article class="coach-turn"><p class="coach-user-message">'+h(t.question)+'</p><div class="coach-assistant"><small>Personal Trainer</small><p class="coach-advice">'+h(t.advice)+'</p>'+coachWorkoutCard(t)+'</div></article>').join("");
- return '<section class="manage-card coach-chat coach-conversation"><div class="row between wrap"><h2>AI-coach</h2><small class="coach-connection" role="status" data-connected="'+String(sharing&&online)+'">'+h(!online?"Offline":desktopCoachBusy&&!sharing?"Verbinden…":sharing?"ChatGPT verbonden":"Niet verbonden")+'</small></div><div class="row between wrap">'+b("Sportprofiel","coach-profile","quiet",disabled)+b("Nieuwe chat","coach-clear","quiet",disabled)+connection+'</div>'+(sharing?'<label for="coach-model">Model</label><select id="coach-model" '+disabled+'>'+desktopCoachModels.map(m=>'<option value="'+h(m.slug)+'" '+(m.slug===desktopCoachModel?"selected":"")+'>'+h(m.displayName)+'</option>').join("")+'</select><small>Gebruikt je ChatGPT-abonnement · <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Gebruik beheren</a></small>':"")+'<div class="coach-messages" role="region" tabindex="0" aria-label="Gespreksgeschiedenis" aria-busy="'+String(!!coachPendingQuestion)+'">'+(messages||'<p class="form-hint">Stel je coach een vraag of vraag om een concrete workout. Je kunt altijd doorvragen.</p>')+(coachPendingQuestion?'<article class="coach-turn"><p class="coach-user-message">'+h(coachPendingQuestion)+'</p><p role="status" class="coach-thinking"><span aria-hidden="true" class="coach-spinner"></span> Coach denkt na…</p></article>':"")+'</div>'+(desktopCoachError?'<p role="alert" class="coach-error">'+h(desktopCoachError)+'</p>':"")+'<div class="coach-composer"><label for="coach-question">Bericht aan je coach</label><div class="coach-compose-row"><textarea id="coach-question" rows="2" maxlength="1000" '+disabled+' placeholder="Vraag iets over je training…">'+h(coachQuestion)+'</textarea>'+b('<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>',"coach-native-ask","primary coach-send",'aria-label="Verstuur bericht" title="Verstuur bericht" '+(!sharing||desktopCoachBusy||!desktopCoachModel||!online?"disabled":""))+'</div><small>'+h(coachConsent()?"Trainingscontext delen staat aan.":"Bij je eerste bericht vragen we toestemming.")+'</small>'+b("Gegevens en privacy","coach-privacy","quiet full",disabled)+'</div></section>';
+ return '<section class="coach-workout"><strong>'+h(w.name)+'</strong><small>Circa '+w.minutes+' min · los voorstel</small>'+w.exercises.map(e=>{const c=coachExerciseLabel(e.exerciseId);return '<div class="coach-exercise"><strong>'+h(c.name)+'</strong><small>'+e.sets+' × '+e.reps+(c.each?" per zijde":"")+' · '+e.rest+' sec rust</small></div>'}).join("")+'<small>Plan zelf je warming-up en cooling-down. Controleer op de trainingsdag je herstel en voetbalagenda.</small>' +coachWeeks(w)+(t.savedWorkoutId?"":b(w.weeks?"Programma beoordelen en plannen":"Workout beoordelen en plannen","coach-plan","primary full",'data-id="'+h(t.id)+'" '+(desktopCoachBusy||db.active?"disabled":"")))+b(t.savedWorkoutId?"Toegevoegd aan workouts":"Toevoegen aan workouts","coach-save-workout","outline full",'data-id="'+h(t.id)+'" '+(t.savedWorkoutId||desktopCoachBusy?"disabled":""))+'</section>';
 }
 async function desktopCoachAction(fn){
  if(desktopCoachBusy||!desktopCoach())return;
- desktopCoachBusy=true;desktopCoachError="";if(page==="coach"){render();scrollCoachEnd()}
- try{await fn(desktopCoach())}catch(e){desktopCoachError=e.message||"ChatGPT-actie mislukt."}finally{desktopCoachBusy=false;coachPendingQuestion="";if(page==="coach"){render();scrollCoachEnd()}else refreshUpdatePanel()}
+ desktopCoachBusy=true;desktopCoachError="";
+ if(page==="coach"&&coachPendingQuestion){render();scrollCoachEnd()}
+ try{await fn(desktopCoach())}
+ catch(e){desktopCoachError=e.message||"ChatGPT-actie mislukt."}
+ finally{
+  const sending=!!coachPendingQuestion;
+  desktopCoachBusy=false;coachPendingQuestion="";
+  if(["coach","settings"].includes(page)){
+   const input=document.activeElement,focusId=input?.id;
+   const selection=focusId==="coach-question"||focusId==="thread-search"?[input.selectionStart,input.selectionEnd]:null;
+   render();
+   if(selection&&$(focusId)){$(focusId).focus({preventScroll:true});$(focusId).setSelectionRange(...selection)}
+   if(sending&&page==="coach"&&desktopWidth.matches&&!$("dialog").open)$("coach-question")?.focus({preventScroll:true});
+  }
+  refreshUpdatePanel();
+ }
 }
 async function desktopCoachRefresh(bridge){
  coachCheckedAt=0;desktopCoachSession=null;desktopCoachModels=[];
@@ -333,43 +519,42 @@ async function desktopCoachRefresh(bridge){
  if(!desktopCoachModels.some(m=>m.slug===desktopCoachModel))desktopCoachModel=desktopCoachModels[0]?.slug||"";
  coachCheckedAt=Date.now();
 }
+function privacyPrompt(){
+ try{return coachChatPrompt(db,dateToday(),coachInput().trim()||"Voorbeeldvraag")}
+ catch(error){return error.message}
+}
 function coachPrivacy(){
- showDialog("Gegevens en privacy",coachSharingPanel()+'<details><summary>Technische details bekijken</summary><label for="coach-native-prompt">Voorbeeld van de te delen gegevens</label><textarea id="coach-native-prompt" rows="8" readonly>'+h(coachChatPrompt(db,dateToday(),coachQuestion.trim()||"Voorbeeldvraag"))+'</textarea></details>',()=>{});
+ showDialog("Gegevens en privacy",coachSharingPanel()+'<details><summary>Technische details bekijken</summary><label for="coach-native-prompt">Voorbeeld van de te delen gegevens</label><textarea id="coach-native-prompt" rows="8" readonly>'+h(privacyPrompt())+'</textarea></details>',()=>{});
  $("dialog-form").querySelector('button[type="submit"]').hidden=true;
 }
 function coachConsentDialog(after){
- showDialog("Trainingscontext delen",'<p>'+h(coachContextNotice())+'</p><p>Je toestemming geldt voor volgende berichten vanaf dit apparaat. Je kunt die altijd intrekken. Er wordt nooit automatisch een vraag verstuurd.</p><details><summary>Technische details bekijken</summary><textarea aria-label="Voorbeeld van de te delen gegevens" rows="6" readonly>'+h(coachChatPrompt(db,dateToday(),coachQuestion.trim()||"Voorbeeldvraag"))+'</textarea></details>',()=>{setCoachConsent(true);if(after)after();else render()});
+ showDialog("Trainingscontext delen",'<p>'+h(coachContextNotice())+'</p><p>Je toestemming geldt voor volgende berichten vanaf dit apparaat. Je kunt die altijd intrekken. Er wordt nooit automatisch een vraag verstuurd.</p><details><summary>Technische details bekijken</summary><textarea aria-label="Voorbeeld van de te delen gegevens" rows="6" readonly>'+h(privacyPrompt())+'</textarea></details>',()=>{setCoachConsent(true);if(after)after();else render()});
  $("dialog-form").querySelector('button[type="submit"]').textContent=after?"Toestaan en versturen":"Toestaan";
 }
 function coachProfileDialog(){
  const p=coachChat().profile;
  showDialog("Sportprofiel",'<p class="form-hint">Vul alleen in wat de coach moet weten. Lege velden zijn onbekend, geen aanname.</p>'+field("Doelen","goal",p.goal,"text","maxlength=200 placeholder=\"Explosiviteit, kracht\"")+field("Niveau en ervaring","level",p.level,"text","maxlength=200 placeholder=\"Amateurvoetbal, gymervaring\"")+field("Beschikbare gymdagen","gymDays",p.gymDays,"text","maxlength=200 placeholder=\"Maandag of woensdag\"")+field("Vaste voetbaltrainingen","teamDays",p.teamDays,"text","maxlength=200 placeholder=\"Dinsdag en donderdag\"")+field("Beschikbaar materiaal","equipment",p.equipment,"text","maxlength=200 placeholder=\"Volledige gym\"")+field("Gewenste trainingsduur (minuten)","minutes",p.minutes,"number","required min=15 max=90"),form=>{
   const next=validateCoachProfile({goal:String(form.get("goal")||""),level:String(form.get("level")||""),gymDays:String(form.get("gymDays")||""),teamDays:String(form.get("teamDays")||""),equipment:String(form.get("equipment")||""),minutes:Number(form.get("minutes"))});
-  db.coachChat={...coachChat(),profile:next};save();render();
+  space().profile=next;save();render();
  });
-}
-function coachClear(){
- if(desktopCoachBusy)return;
- showDialog("Nieuwe chat",'<p>Wis de lokale chatgeschiedenis. Je sportprofiel en opgeslagen workouts blijven behouden. Eerder naar ChatGPT verzonden berichten worden niet gewist.</p>',()=>{db.coachChat={...coachChat(),turns:[]};coachQuestion="";save();render()});
- $("dialog-form").querySelector('button[type="submit"]').textContent="Chat wissen";
 }
 function desktopCoachAsk(){
  if(desktopCoachBusy||!desktopCoachModel||!desktopCoachSession?.sharing)return;
  if(navigator.onLine===false){desktopCoachError="Offline. Je gesprek blijft lokaal beschikbaar.";render();return}
- const question=coachQuestion.trim();if(!question){desktopCoachError="Typ eerst een bericht.";render();return}
+ const question=coachInput().trim();if(!question){desktopCoachError="Typ eerst een bericht.";render();return}
  if(!coachConsent()){coachConsentDialog(desktopCoachAsk);return}
- const source=db,model=desktopCoachModel,consentEpoch=coachConsentEpoch;
+ const source=db,thread=currentChat(),model=desktopCoachModel,consentEpoch=coachConsentEpoch;
  let prompt;try{prompt=coachChatPrompt(db,dateToday(),question)}catch(e){desktopCoachError=e.message;render();return}
  coachPendingQuestion=question;
  void desktopCoachAction(async bridge=>{
   if(!coachConsent())throw Error("Toestemming ingetrokken.");
   const raw=await bridge.ask(model,prompt);
-  if(db!==source||coachConsentEpoch!==consentEpoch||!coachConsent()||storageError||queue?.status.failure)throw Error("Gesprek gewijzigd of toestemming ingetrokken. Antwoord niet opgeslagen.");
+  if(db!==source||thread!==currentChat()||coachConsentEpoch!==consentEpoch||!coachConsent()||storageError||queue?.status.failure)throw Error("Gesprek gewijzigd of toestemming ingetrokken. Antwoord niet opgeslagen.");
   const reply=parseCoachChatReply(raw);
   if(coachChatPrompt(db,dateToday(),question)!==prompt)throw Error("Je trainingscontext is gewijzigd. Vraag opnieuw advies.");
   const turn={id:id(),question,...reply,savedWorkoutId:null};
-  db.coachChat={...coachChat(),turns:[...coachChat().turns,turn].slice(-COACH_MAX_TURNS)};
-  save();coachQuestion="";coachPendingQuestion="";
+  appendReply(space(),turn);
+  save();
  });
 }
 function coachSaveWorkout(turnId){
@@ -378,25 +563,27 @@ function coachSaveWorkout(turnId){
  showDialog("Workout toevoegen",'<p>'+h(t.workout.name)+' wordt als losse workout opgeslagen, niet ingepland. Dit is geen toestemming om vandaag te trainen. Controleer je actuele belastbaarheid en gebruik alleen vertrouwde oefeningen.</p><div class="coach-workout">'+t.workout.exercises.map(e=>'<p>'+h(coachExerciseLabel(e.exerciseId).name)+' · '+e.sets+' × '+e.reps+' · '+e.rest+' sec rust</p>').join("")+'</div>',()=>{
   const latest=coachChat().turns.find(x=>x.id===turnId);if(!latest?.workout||latest.savedWorkoutId||db.active||storageError||queue?.status.failure)return;
   const w=buildCoachWorkout(latest.workout,id);db.workouts.push(w);
-  db.coachChat={...coachChat(),turns:coachChat().turns.map(x=>x.id===turnId?{...x,savedWorkoutId:w.id}:x)};
+  latest.savedWorkoutId=w.id;
   save();render();
  });
  $("dialog-form").querySelector('button[type="submit"]').textContent="Workout toevoegen";
 }
 
 
-function openCoach(){if(page!=="coach")go("coach");scrollCoachEnd();if(desktopCoach()&&(navigator.onLine===false||!coachCheckedAt||Date.now()-coachCheckedAt>=60000))void desktopCoachAction(desktopCoachRefresh)}
-function coachView(){
- const date=dateToday(),plan=footballCoachWeek(db,date),current=plan.days[0],r=db.recovery.find(x=>x.date===date);
- const hero='<section class="coach-hero"><small>VOETBAL · STRENGTH &amp; CONDITIONING</small><h2>'+h(coachLabels[current.level])+'</h2><p>'+h(current.reason)+'</p><div class="coach-metrics"><div><strong>'+plan.actualMinutes+'</strong><small>sportminuten · 7 dagen</small></div><div><strong>'+plan.workSets+'</strong><small>werksets · 7 dagen</small></div></div>'+b(r?"Herstel bijwerken":"Herstel invullen","recovery","outline full")+'</section>', weekPlan='<section class="manage-card coach-plan"><div class="row between"><h2>Komende 7 dagen</h2>'+b("Agenda","nav","quiet",'data-page="agenda"')+'</div><small>Voetbal staat vast. Fitness is flexibel.</small><div class="coach-week">'+plan.days.map(d=>'<div class="coach-day"><small>'+h(dateLabel(d.date,{weekday:"short",day:"numeric",month:"short"}))+'</small><div><strong>'+h(coachLabels[d.level])+'</strong>'+d.fixed.map(e=>'<small>'+h(e.name||types[e.type])+'</small>').join("")+'<small>'+h(d.reason)+'</small></div></div>').join("")+'</div>'+(current.level==="ready"?b("Lokaal krachtvoorstel","coach-draft","outline full"):"")+'</section>';
- const handoff='<section class="manage-card coach-chat"><h2>Vraag je AI-coach</h2><p>Gebruik je ChatGPT-abonnement. Fitness Manager maakt een persoonlijke vraag op basis van je agenda, herstel en feitelijke logs. Er is nog geen directe AI-verbinding.</p><label for="coach-question">Je vraag (optioneel)</label><textarea id="coach-question" maxlength="500" rows="2" placeholder="Bijv. donderdag is afgelast. Kan ik extra kracht doen?">'+h(coachQuestion)+'</textarea>'+b("Bekijk gegevens en kopieer AI-vraag","coach-export","primary full")+'<a class="coach-external" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT '+uiIcon("chevron")+'</a><label for="coach-response">Plak het JSON-antwoord van ChatGPT</label><textarea id="coach-response" rows="4" maxlength="12000" placeholder="Plak hier het antwoord">'+h(coachResponse)+'</textarea>'+b("Beoordeel AI-advies","coach-import","outline full")+'<p class="form-hint" id="coach-status" role="status">'+h(coachStatus)+'</p></section>';
- const direct=!!desktopCoach();
- return header("Personal Trainer","today",b(uiIcon("settings"),"nav","icon-btn",'aria-label="Instellingen" data-page="settings"'))+'<div class="coach-screen stack">'+(direct?desktopCoachPanel()+'<details class="coach-overview manage-card"><summary>Herstel en weekplanning</summary>'+hero+weekPlan+'</details>':hero+handoff+weekPlan)+'<small>Advies is geen medische beoordeling. Geen automatische schemawijzigingen of gegevensoverdracht zonder jouw verzendactie.</small></div>';
+function openCoach(){
+ if(page!=="coach"){threadArchive=!!currentChat()?.archived;go("coach")}
+ if(desktopCoach()&&navigator.onLine&&(!coachCheckedAt||Date.now()-coachCheckedAt>=60000))void desktopCoachAction(desktopCoachRefresh);
 }
 function coachExport(){
- coachQuestion=$("coach-question")?.value||"";
- const prompt=footballCoachPrompt(db,dateToday(),coachQuestion);
- showDialog("Controleer AI-vraag",'<p class="form-hint">Deze tekst bevat je sportplanning, herstel en maximaal 14 recente trainingslogs. Geen accountgegevens of trainingsnotities. Er wordt niets verzonden: kopieer alleen als je dit met ChatGPT wilt delen.</p><label for="coach-prompt">Te delen tekst</label><textarea id="coach-prompt" rows="8" readonly>'+h(prompt)+'</textarea>'+b("Kopieer tekst","coach-copy","primary full")+'<p id="coach-copy-status" role="status" class="form-hint"></p>',()=>{});
+ if(currentChat()?.archived)return;
+ const advice=referencedAdvice(space());
+ if(activeDraft(space())?.source&&!advice)return alert("Verwijder eerst de ontbrekende verwijzing.");
+ const prompt=footballCoachPrompt(db,dateToday(),coachInput())+
+  (advice?"\nGekozen eerder advies (alleen als context)\n"+JSON.stringify({question:advice.question,advice:advice.advice,workout:advice.workout}):"");
+ showDialog("Controleer AI-vraag",'<p class="form-hint">Deze tekst bevat je vraag, eventueel gekozen advies, sportplanning, herstel en maximaal 14 recente trainingslogs. Geen accountgegevens of trainingsnotities. Er wordt niets verzonden: kopieer alleen als je dit met ChatGPT wilt delen.</p><label for="coach-prompt">Te delen tekst</label><textarea id="coach-prompt" rows="8" readonly>'+h(prompt)+'</textarea>'+b("Kopieer tekst","coach-copy","primary full")+'<p id="coach-copy-status" role="status" class="form-hint"></p>'+
+ '<a class="coach-external" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a>'+
+ '<label for="coach-response">Plak het JSON-antwoord van ChatGPT</label><textarea id="coach-response" rows="4" maxlength="12000">'+h(coachResponse)+'</textarea>'+
+ b("Beoordeel AI-advies","coach-import","outline full")+'<p id="coach-status" role="status">'+h(coachStatus)+'</p>',()=>{});
  $("dialog-form").querySelector('button[type="submit"]').hidden=true;
 }
 async function coachCopy(){
@@ -410,10 +597,12 @@ function coachMakeDraft(items,name){
  previewBack="schemas";newDraft({id:id(),name,exercises:resolved.map(({x,e})=>({id:id(),exerciseId:e.id,name:e.name,equipment:e.equipment,muscle:e.muscle,sets:x.sets,reps:x.reps,kg:"",ea:!!x.ea,bodyweight:e.equipment==="Bodyweight",rest:x.rest}))});
 }
 function coachImport(){
- coachQuestion=$("coach-question")?.value||"";
  coachResponse=$("coach-response")?.value||"";
  let reply;try{reply=parseFootballCoachReply(coachResponse,db,dateToday())}catch(e){coachStatus=e.message;$("coach-status").textContent=coachStatus;return}
- coachStatus="";coachReview(reply);
+ coachStatus="";
+ if(!currentChat())newThread(space(),id());
+ appendReply(space(),{id:id(),question:coachInput().trim()||"Advies over mijn voetbalweek",advice:reply.advice,workout:null,savedWorkoutId:null});
+ save();coachResponse="";render();coachReview(reply);
 }
 function coachReview(reply){
  showDialog("AI-advies beoordelen",'<p class="coach-advice">'+h(reply.advice)+'</p>'+(reply.exercises.length?'<div class="coach-week">'+reply.exercises.map(e=>'<div class="coach-day"><strong>'+h(e.name)+'</strong><small>'+e.sets+' × '+h(e.reps)+' · '+e.rest+' sec rust</small></div>').join("")+'</div><label class="checklabel"><input type="checkbox" name="ready" required> Mijn agenda is volledig en ik ben pijnvrij</label><p class="form-hint">Bevestigen opent een bewerkbaar concept. Er wordt nog niets opgeslagen of gepland.</p>':'<p class="form-hint">Geen extra workout voorgesteld.</p>'),f=>{
@@ -692,6 +881,7 @@ function startTraining(){prNotice="";trainingBack=previewBack==="agenda"?"agenda
 function focusNext(){if(!activeCell||!db.active)return;const n=nextInput(db.active.exercises,activeCell.ex,activeCell.set,activeCell.field);if(n){const target=document.querySelector('input[data-ex="'+n.ex+'"][data-set="'+n.set+'"][data-field="'+n.field+'"]:not([disabled])');const panel=target?.closest("[data-workout-page]");if(panel?.hidden)selectWorkoutPage(Number(panel.dataset.workoutPage));target?.focus()}else document.activeElement?.blur()}
 function detachAccessory(){const el=$("accessory");el.hidden=true;if(el.parentElement!==document.body)document.body.append(el)}
 function updateAccessory(){
+ const pinned=page==="coach"&&pinnedHistory();
  const el=$("accessory"),v=window.visualViewport,offset=v?Math.max(0,v.offsetTop):0,bottom=v?Math.max(0,window.innerHeight-v.height-v.offsetTop):0,keyboard=!!v&&isKeyboardOpen({layoutHeight:window.innerHeight,visualHeight:v.height,offsetTop:v.offsetTop,scale:v.scale,editing:!!document.activeElement?.matches("input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]")});
  const style=document.documentElement.style,props={"--fm-viewport-top":offset+"px","--fm-viewport-bottom":bottom+"px","--fm-viewport-height":(v?.height||window.innerHeight)+"px"};
  for(const [name,value] of Object.entries(props))if(style.getPropertyValue(name)!==value)style.setProperty(name,value);
@@ -706,7 +896,8 @@ function updateAccessory(){
  if(page==="training"){$("rest-dock")?.classList.toggle("typing",hide);document.querySelector(".training-dock")?.classList.toggle("typing",hide)}
  document.querySelector(".builder-dock")?.classList.toggle("typing",keyboard);
  $("app").classList.toggle("keyboard-open",keyboard);
- if(keyboard&&!editing)revealFocusedField(document.activeElement,v);
+ if(pinned)pinned.scrollTop=pinned.scrollHeight;
+ if(keyboard&&!editing&&page!=="coach")revealFocusedField(document.activeElement,v);
 }
 let viewportFrame=0;
 function scheduleViewport(){if(viewportFrame)return;viewportFrame=requestAnimationFrame(()=>{viewportFrame=0;updateAccessory()})}
@@ -839,7 +1030,7 @@ function refreshProgressRegion(selector,markup,action,attribute,value){
  if(Math.abs(window.scrollY-y)>1)window.scrollTo(0,y);
 }
 
-const APP_VERSION="0.20.0-dev.11.3";
+const APP_VERSION="0.20.0-dev.12";
 let updateRegistration=null,updateMessage="Nog niet gecontroleerd",updateBusy=false,updateApplying=false,updateSeenController=null;
 function updateBlocked(){return syncSaving||restoreBusy||desktopCoachBusy||!booted||!!db.active||!!storageError||!!queue?.status.failure||$("dialog").open||page!=="settings"}
 function updatePanel(){
@@ -896,7 +1087,7 @@ async function initUpdates(){
  catch{updateMessage="Offline updatefunctie niet beschikbaar.";refreshUpdatePanel()}
 }
 
-function backupAllowed(){return booted&&!syncClient?.busy&&!db.active&&!restoreBusy&&!updateApplying&&!desktopCoachBusy&&!storageError&&!queue?.status.failure&&page==="settings"}
+function backupAllowed(){return booted&&!syncClient?.busy&&!coachBusy()&&!db.active&&!restoreBusy&&!updateApplying&&!desktopCoachBusy&&!storageError&&!queue?.status.failure&&page==="settings"}
 function summaryRows(before,after,includeChat=true){
  const rows=[["Workouts","workouts"],["Programma’s","programs"],["Activiteiten","events"],["Historie","history"],["Herstelregistraties","recovery"],["Eigen oefeningen","custom"],["Chatberichten (paren)","chat"]];
  return '<div class="backup-summary">'+rows.filter(([,key])=>includeChat||key!=="chat").map(([label,key])=>'<div class="row between"><span>'+label+'</span><strong>'+before[key]+' → '+after[key]+'</strong></div>').join("")+'<div class="row between"><span>Laatste training</span><strong>'+h(before.latest||"—")+' → '+h(after.latest||"—")+'</strong></div></div>';
@@ -920,18 +1111,18 @@ async function selectBackup(file){
 async function restoreBackup(incoming){
  if(!backupAllowed())return;
  restoreBusy=true;for(const id of ["app","nav","accessory","dialog"])$(id).inert=true;const status=$("backup-status");if(status)status.textContent="Back-up herstellen…";
- try{await queue.flush();if(queue.status.failure||db.active)throw Error("Opslag niet gereed voor herstel");const revision=await store.restore(queue.status.revision,incoming);store.revision=revision;store.sync=null;syncStatus("Hersteld · opnieuw koppelen via Instellingen");db=incoming;setCoachConsent(false);coachQuestion="";queue=createSaveQueue(store,storageStatus);draft=null;opened=null;libraryReturn=false;sessionReplace=-1;selected=dateToday();week=monday(selected);prNotice="";render();storageStatus();$("backup-status").textContent="Back-up hersteld. Vorige gegevens zijn exporteerbaar."}
+ try{await queue.flush();if(queue.status.failure||db.active)throw Error("Opslag niet gereed voor herstel");const revision=await store.restore(queue.status.revision,incoming);store.revision=revision;store.sync=null;syncStatus("Hersteld · opnieuw koppelen via Instellingen");db=incoming;store.coachSync={};resetCoachStatus();setCoachConsent(false);coachResponse="";positions.clear();queue=createSaveQueue(store,storageStatus);draft=null;opened=null;libraryReturn=false;sessionReplace=-1;selected=dateToday();week=monday(selected);prNotice="";render();storageStatus();$("backup-status").textContent="Back-up hersteld. Vorige gegevens zijn exporteerbaar."}
  catch(e){if(e.code==="CONFLICT"){storageError=e;storageStatus()}else if(status)status.textContent=e.message}
  finally{restoreBusy=false;for(const id of ["app","nav","accessory","dialog"])$(id).inert=!!(storageError||queue?.status.failure)}
 }
 async function exportPrevious(){try{const previous=await store.previous();if(!previous){$("backup-status").textContent="Nog geen vorige herstelkopie.";return}downloadJSON(previous.payload,"fitness-manager-voor-herstel-"+dateToday()+".json");$("backup-status").textContent="Vorige herstelkopie geëxporteerd."}catch(e){if($("backup-status"))$("backup-status").textContent=e.message}}
 let syncClient, syncTimer, syncSaving=false, syncConflict=false;
 let syncMessage="Alleen op dit apparaat";
-function syncReady(){
+function syncReady(includeCoach=false){
  return booted && !storageError && !queue.status.failure && !queue.status.pending && !db.active &&
   !restoreBusy && !updateApplying && !desktopCoachBusy && !syncSaving && !libraryReturn &&
   !$("dialog").open && !document.activeElement?.matches("input,textarea,select:not(#trend-metric):not(#program-week-picker)") &&
-  ["today","agenda","schemas","progress","progressDetail","history","settings","programView","exerciseProgress","historyDetail","preview"].includes(page) && !draggedEvent;
+  (includeCoach&&page==="coach"||["today","agenda","schemas","progress","progressDetail","history","settings","programView","exerciseProgress","historyDetail","preview"].includes(page)) && !draggedEvent;
 }
 function syncStatus(message,conflict=false){
  syncMessage=message;
@@ -940,23 +1131,97 @@ function syncStatus(message,conflict=false){
  if($("sync-now"))$("sync-now").textContent=conflict?"Conflict bekijken":store?.sync?"Nu synchroniseren":"Apparaat koppelen";
  if($("sync-alert"))$("sync-alert").hidden=!conflict;
 }
+const coachClients={},coachMessages={};
+const coachBusy=()=>Object.values(coachClients).some(c=>c.busy);
+function resetCoachStatus(){
+ for(const scope of Object.keys(coachScopes))coachStatusFor(scope,store.coachSync[scope]?"Wacht op synchronisatie":"Alleen op dit apparaat");
+}
+function coachStatusFor(scope,message){
+ coachMessages[scope]=message;
+ const el=$("sync-"+scope);
+ if(el)el.textContent=message;
+}
+function coachSyncPanel(){
+ if(!privateCoach)return "";
+ return card("Profiel en gesprekken",'<p class="form-hint">Kies per onderdeel wat je via bart-ai deelt met je andere apparaten. Concepten, AI-toestemming, model en account blijven hier.</p>'+
+ Object.entries(coachScopes).map(([scope,title])=>{
+  const paired=store.coachSync[scope],attrs='data-id="'+scope+'" '+(db.active?"disabled":"");
+  return '<div class="coach-sync"><strong>'+title+'</strong><small role="status" id="sync-'+scope+'">'+h(coachMessages[scope])+'</small>'+
+   b(paired?"Nu synchroniseren":"Koppelen","chat-sync","outline full",attrs)+
+   (paired?b("Ontkoppelen","chat-unpair","quiet full",attrs):"")+
+   (store.coachCopies.includes(scope)?b("Herstelkopie exporteren","chat-backup","quiet full",'data-id="'+scope+'"'):"")+'</div>';
+ }).join(""));
+}
+function reviewCoach(scope,{local,remote,result,initial}){
+ const describe=data=>scope==="threads"?data.threads.length+" gesprekken":data.profile.goal||"Geen doel ingevuld";
+ const rows=result.conflicts.map((row,i)=>'<div class="sync-item"><details class="sync-diff"><summary>'+
+ h(row.local?.title||row.remote?.title||coachScopes[scope])+'</summary>'+conflictFields(row)+'</details>'+
+ selectField("Bewaar versie van","source-"+i,'<option value="">Kies een versie</option><option value="local">Dit apparaat</option><option value="server">Privéserver</option>')+'</div>');
+ return new Promise(resolve=>{
+  showDialog(coachScopes[scope]+(initial?" koppelen":" vergelijken"),
+   '<p>Op dit apparaat · '+h(describe(local))+'</p><p>Op bart-ai · '+h(describe(remote))+'</p>'+rows.join("")+
+   '<p class="form-hint">Na bevestiging synchroniseer je '+(scope==="threads"?"alle verzonden gesprekken, inclusief archief en workoutvoorstellen":"je sportprofiel")+
+   ' automatisch via bart-ai. Een herstelkopie blijft lokaal. Dit geeft geen toestemming om gegevens met ChatGPT te delen.</p>'+
+   '<label class="checklabel"><input type="checkbox" required> Synchronisatie toestaan</label>',
+   f=>resolve(rows.length?rows.map((_,i)=>f.get("source-"+i)):"merge"));
+  rows.forEach((_,i)=>$("source-"+i).required=true);
+  $("dialog").addEventListener("close",()=>resolve(null),{once:true});
+ });
+}
+async function commitCoach(scope,expected,meta,payload,backup){
+ if(!syncReady(true)||expected!==queue.status.revision)throw Error("Lokale wijzigingen");
+ const changed=!equal(coachDomain(scope).project(db),payload);
+ const next=changed?applyCoachUpdate(db,scope,payload):db;
+ syncSaving=true;
+ const focus=document.activeElement;
+ $("app").inert=true;
+ try{
+  store.revision=await store.coachCheckpoint(expected,scope,meta,next,backup);
+  store.coachSync[scope]=meta;
+  if(backup&&!store.coachCopies.includes(scope))store.coachCopies.push(scope);
+  db=next;
+  queue=createSaveQueue(store,storageStatus);
+  if(changed||backup||!meta)render();
+  return store.revision;
+ }finally{
+  syncSaving=false;
+  $("app").inert=!!(storageError||queue.status.failure);
+  if(focus.isConnected)focus.focus({preventScroll:true});
+ }
+}
+async function runCoachSync(scope,manual=false){
+ if(!Object.hasOwn(coachClients,scope)||(!manual&&!store.coachSync[scope]))return;
+ if(!navigator.onLine)return coachStatusFor(scope,"Offline · lokaal opgeslagen");
+ const more=await coachClients[scope].run(manual);
+ if(manual)scheduleSync(more?50:15000);
+ return more;
+}
+async function disconnectCoach(scope){
+ if(!store.coachSync[scope]||!syncReady(true)||coachClients[scope].busy)return;
+ if(!confirm(coachScopes[scope]+" ontkoppelen? De gegevens blijven hier en op bart-ai bewaard."))return;
+ try{
+  await commitCoach(scope,queue.status.revision,null,coachDomain(scope).project(db));
+  coachStatusFor(scope,"Alleen op dit apparaat");
+ }catch{coachStatusFor(scope,"Ontkoppelen mislukt · controleer lokale opslag")}
+}
 function syncPanel(){
  if(!privateCoach)return "";
  return card("Synchronisatie",'<p id="sync-message" role="status">'+h(syncMessage)+'</p>'+
- '<p class="form-hint">Trainingen, planning, herstel, favorieten en recente oefeningen via je privéserver. Gesprekken, sportprofiel, toestemming en lopende trainingen blijven hier.</p>'+
+ '<p class="form-hint">Trainingen, planning, herstel, favorieten en recente oefeningen via je privéserver. Voor profiel en gesprekken kies je apart. Toestemming en lopende trainingen blijven hier.</p>'+
  b(syncConflict?"Conflict bekijken":store.sync?"Nu synchroniseren":"Apparaat koppelen","sync-now","primary full",'id="sync-now" '+(db.active?"disabled":""))+
  (store.sync?b("Vorige serverversie exporteren","sync-previous","quiet full")+b("Dit apparaat ontkoppelen","sync-off","quiet full"):"")+
  (store.hasMigration?b("Kopie vóór eerste koppeling exporteren","sync-export","quiet full"):""));
 }
 function scheduleSync(delay=600){
  clearTimeout(syncTimer);
- if(store?.sync && syncClient)syncTimer=setTimeout(()=>runSync(),delay);
+ if(syncClient&&(store.sync||Object.values(store.coachSync).some(Boolean)))syncTimer=setTimeout(()=>runSync(),delay);
 }
 async function runSync(manual=false){
  if(!syncClient || syncClient.busy)return;
  if(document.hidden && !manual)return;
- if(!navigator.onLine){syncStatus("Offline · lokaal opgeslagen");return}
- const more=await syncClient.run(manual);
+ if(!navigator.onLine){if(store.sync)syncStatus("Offline · lokaal opgeslagen");return}
+ let more=await syncClient.run(manual);
+ if(!manual)for(const scope of Object.keys(coachClients))more=await runCoachSync(scope)||more;
  scheduleSync(more?50:15000);
 }
 async function commitSync(expected,meta,payload,backup){
@@ -1022,6 +1287,15 @@ function startSync(){
   read:()=>({ready:syncReady(),state:db,revision:queue.status.revision,meta:store.sync}),
   commit:commitSync,review:reviewSync,status:syncStatus
  });
+ resetCoachStatus();
+ for(const scope of Object.keys(coachScopes)){
+  coachClients[scope]=createSyncClient({
+   domain:coachDomain(scope),
+   read:()=>({ready:syncReady(true),state:db,revision:queue.status.revision,meta:store.coachSync[scope]}),
+   commit:(...args)=>commitCoach(scope,...args),review:data=>reviewCoach(scope,data),
+   status:message=>coachStatusFor(scope,message)
+  });
+ }
  if(store.sync)syncStatus("Wacht op synchronisatie");
  scheduleSync(100);
  window.addEventListener("online",()=>scheduleSync(100));
@@ -1038,7 +1312,7 @@ async function disconnectSync(){
 }
 
 let settingsBack="schemas";
-function settings(){return header("Instellingen",settingsBack)+'<div class="settings-stack">'+card("Applicatie",'<div id="update-panel">'+updatePanel()+'</div>')+(desktopCoach()?card("AI-coach en privacy",coachSharingPanel()):"")+syncPanel()+card("Gegevens op dit apparaat",'<p id="storage-detail">Je trainingen worden op dit apparaat opgeslagen.</p><div class="action-menu">'+menuAction("download","Back-up exporteren","export")+menuAction("upload","Back-up importeren","backup-select",db.active?"disabled":"")+menuAction("download","Gegevens vóór laatste herstel exporteren","backup-previous")+menuAction("settings","Blijvende browseropslag aanvragen","persist-storage")+'</div><input type="file" id="backup-file" accept=".json,application/json" hidden><p id="backup-status" role="status" class="form-hint">'+(db.active?"Rond de actieve training eerst af.":"Importeren vervangt de lokale gegevens pas na controle en bevestiging.")+'</p><p class="muted">Maak regelmatig een back-up en bewaar deze privé. Back-ups bevatten ook sportprofiel en chatgeschiedenis, indien aanwezig. Bij het wissen van websitegegevens kan je historie verloren gaan.</p>')+'<details class="manage-card settings-details" '+(settingsDetailsOpen?"open":"")+'><summary>Test- en technische informatie</summary><div class="settings-details-body"><p>Lokale testversie. Gebruik fictieve testgegevens. Opslag via IndexedDB; er worden geen trainingsgegevens naar Supabase verzonden.</p><p>Koppelen kan in de privéapp via Tailscale.</p><small>Uitgesteld: Apple-login · BridgeAthletic-import · Apple Health'+(privateCoach?'':' · AI-modelkoppeling')+'</small>'+b("Voorbeeldworkout","demo-workout","outline full demo-link")+'</div></details></div>'}
+function settings(){return header("Instellingen",settingsBack)+'<div class="settings-stack">'+card("Applicatie",'<div id="update-panel">'+updatePanel()+'</div>')+coachSettings()+syncPanel()+coachSyncPanel()+card("Gegevens op dit apparaat",'<p id="storage-detail">Je trainingen worden op dit apparaat opgeslagen.</p><div class="action-menu">'+menuAction("download","Back-up exporteren","export")+menuAction("upload","Back-up importeren","backup-select",db.active?"disabled":"")+menuAction("download","Gegevens vóór laatste herstel exporteren","backup-previous")+menuAction("settings","Blijvende browseropslag aanvragen","persist-storage")+'</div><input type="file" id="backup-file" accept=".json,application/json" hidden><p id="backup-status" role="status" class="form-hint">'+(db.active?"Rond de actieve training eerst af.":"Importeren vervangt de lokale gegevens pas na controle en bevestiging.")+'</p><p class="muted">Maak regelmatig een back-up en bewaar deze privé. Back-ups bevatten ook sportprofiel en chatgeschiedenis, indien aanwezig. Bij het wissen van websitegegevens kan je historie verloren gaan.</p>')+'<details class="manage-card settings-details" '+(settingsDetailsOpen?"open":"")+'><summary>Test- en technische informatie</summary><div class="settings-details-body"><p>Lokale testversie. Gebruik fictieve testgegevens. Opslag via IndexedDB; er worden geen trainingsgegevens naar Supabase verzonden.</p><p>Koppelen kan in de privéapp via Tailscale.</p><small>Uitgesteld: Apple-login · BridgeAthletic-import · Apple Health'+(privateCoach?'':' · AI-modelkoppeling')+'</small>'+b("Voorbeeldworkout","demo-workout","outline full demo-link")+'</div></details></div>'}
 let dialogReturnFocus=null,dialogPreviousFocus=null,dialogTrigger=null;
 function showDialog(title,body,handler){let d=$("dialog");if(!d.open&&!d.contains(document.activeElement)){dialogPreviousFocus=document.activeElement;dialogReturnFocus=dialogTrigger?.isConnected&&!d.contains(dialogTrigger)?dialogTrigger:dialogPreviousFocus;}d.setAttribute("aria-labelledby","dialog-title");d.innerHTML='<form id="dialog-form" class="compact-form"><div class="dialog-heading"><h2 id="dialog-title" tabindex="-1">'+h(title)+'</h2>'+b(uiIcon("close"),"dialog-close","dialog-x",'aria-label="Sluiten"')+'</div><div class="dialog-fields">'+body+'</div><div class="dialog-actions">'+b("Annuleren","dialog-close","dialog-cancel")+'<button type="submit" class="primary">Bevestigen</button></div></form>';if(!d.open)d.showModal();d.querySelector(".dialog-heading h2")?.focus({preventScroll:true});updateAccessory();$("dialog-form").onsubmit=ev=>{ev.preventDefault();const form=new FormData(ev.currentTarget);d.close();handler(form)}}
 function activityNew(){showDialog("Nieuwe activiteit",selectField("Type","type",'<option value="football">Voetbaltraining</option><option value="match">Voetbalwedstrijd</option><option value="other">Overige sport</option>')+field("Naam (optioneel)","name","","text",'placeholder="Bijv. teamtraining" maxlength=100')+fieldPair(field("Datum","date",selected,"date","required"),field("Tijdstip (optioneel)","time","","time"))+fieldPair(field("Verwachte duur","minutes","90","number","required min=1 max=1440"),field("Herhalen","weeks","1","number","required min=1 max=52"))+'<div class="repeat-days" hidden>'+weekdayPicker()+'</div><p class="form-hint">1 week = eenmalige activiteit.</p>',f=>{const date=f.get("date"),weeks=Number(f.get("weeks")),days=f.getAll("days").map(Number),type=f.get("type"),dates=weeks===1?[{date}]:occurrences(date,weeks,days.length?days:[weekday(date)]),series=id();dates.forEach(d=>db.events.push({id:id(),series,type,name:String(f.get("name")).trim()||types[type],date:d.date,time:f.get("time"),minutes:Number(f.get("minutes"))}));selected=date;week=monday(selected);save();go("agenda")});const form=$("dialog-form"),update=()=>{const repeating=Number(form.elements.weeks.value)>1;form.querySelector(".repeat-days").hidden=!repeating;for(const input of form.querySelectorAll('[name="days"]'))input.disabled=!repeating;form.querySelector(".form-hint").textContent=repeating?"Kies weekdagen; zonder selectie geldt de startdag.":"1 week = eenmalige activiteit."};form.elements.weeks.addEventListener("input",update);update()}
@@ -1059,6 +1333,10 @@ function historyDelete(){const x=db.history.find(s=>s.id===detailId);if(!x)retur
 
 document.addEventListener("keydown",ev=>{
  if($("dialog").open||ev.isComposing||storageError||updateApplying||restoreBusy)return;
+ if(page==="coach"&&ev.target.id==="coach-question"&&ev.key==="Enter"&&!ev.shiftKey&&
+    (ev.ctrlKey||ev.metaKey||matchMedia("(pointer:fine)").matches)){
+  ev.preventDefault();if(!ev.repeat&&coachInput().trim())document.querySelector(".coach-send")?.click();return;
+ }
  if((ev.metaKey||ev.ctrlKey)&&ev.key.toLowerCase()==="s"&&page==="builder"){
   ev.preventDefault();$("builder-form").requestSubmit();
  }
@@ -1070,7 +1348,10 @@ function navigateFrom(t,back){
   if(!equal(draft,originalDraft)&&!confirm("Concept verlaten zonder op te slaan?"))return;
   draft=null;
  }
- if(destination==="settings"&&page!=="settings")settingsBack=page==="coach"?"coach":"schemas";
+ if(destination==="settings"&&page!=="settings"){
+  settingsBack=page==="coach"?"coach":"schemas";
+  if(desktopCoach()&&navigator.onLine&&!coachCheckedAt)void desktopCoachAction(desktopCoachRefresh);
+ }
  if(!back&&destination===page){window.scrollTo(0,0);return}
  if(back&&page==="exerciseDetail"&&destination==="libraryView"){returnToLibrary();return}
  if(page==="historyEditor"&&destination==="historyEditorCancel"){cancelHistory();return}
@@ -1146,7 +1427,7 @@ document.addEventListener("change",ev=>{
 });
 document.addEventListener("keydown",ev=>{if(page==="training"&&ev.key==="Enter"&&ev.target.dataset.field){ev.preventDefault();focusNext()}});
 document.addEventListener("submit",ev=>{if(ev.target.dataset.form==="history"){ev.preventDefault();syncHistory();if(!validateHistoryDraft(historyDraft)){alert("Controleer naam, datum, duur en werkelijke waarden; vink minimaal één uitgevoerde set af.");return}const x=copy(historyDraft);x.name=x.name.trim();for(const e of x.exercises||[]){for(const s of e.logs){s.reps=String(s.reps).replace(",",".");s.kg=String(s.kg).replace(",",".")}}const idx=db.history.findIndex(h=>h.id===x.id);if(idx<0)db.history.push(x);else db.history[idx]=x;detailId=x.id;if(idx<0)historyBack=historyOrigin;historyDraft=null;save();go("historyDetail");return}if(ev.target.dataset.form!=="builder")return;ev.preventDefault();syncBuilder();if(!draft.name.trim()||!draft.exercises.length||!validSupersets(draft.exercises)||draft.exercises.some(e=>!repRange(e.reps)||!validSetTargets(e)||!Number.isInteger(e.warmupCount)||e.warmupCount<0||e.warmupCount>10||(e.warmupCount>0&&(!repRange(e.warmupReps)||(e.warmupKg!==""&&!validKg(e.warmupKg))))||!Number.isInteger(e.sets)||e.sets<1||e.sets>30||!Number.isInteger(e.rest)||e.rest<0||e.rest>900||(!e.bodyweight&&e.kg!==""&&!validKg(e.kg)))){alert("Controleer naam, sets, reps, gewicht en trainingsblokken (2–6 oefeningen met evenveel werksets; geen dropsets in circuit).");return}const idx=db.workouts.findIndex(w=>w.id===draft.id);if(idx<0)db.workouts.push(copy(draft));else db.workouts[idx]=copy(draft);opened={workoutId:draft.id};save();draft=null;go("preview")});
-document.addEventListener("input",ev=>{const t=ev.target;if(t.id==="coach-question")coachQuestion=t.value;if(t.id==="coach-model")desktopCoachModel=t.value;if(t.id==="coach-response")coachResponse=t.value;if(page==="builder"&&t.closest(".builder-fold")){const fold=t.closest(".builder-fold"),i=Number(fold.dataset.builderIndex),f=$("builder-form"),summary=fold.querySelector("[data-builder-summary]");if(summary&&f)summary.textContent=builderSummary({sets:f.elements["sets"+i].value,reps:f.elements["reps"+i].value,kg:f.elements["kg"+i]?.value,bodyweight:f.elements["bw"+i].checked,mode:f.elements["mode"+i]?.value,rest:f.elements["rest"+i].value})}if(page==="training"&&t.dataset.field){const s=db.active?.exercises[Number(t.dataset.ex)]?.logs[Number(t.dataset.set)],value=t.value.replace(",",".");if(s&&!s.done&&["reps","kg"].includes(t.dataset.field)&&s[t.dataset.field]!==value){s[t.dataset.field]=value;save();updateAccessory()}}if(page==="schemas"&&t.id==="workout-search"){workoutSearch=t.value;$("workout-results").innerHTML=workoutResults()}if(page==="libraryView"&&t.id==="search"){filters.q=t.value;updateFilters()}});
+document.addEventListener("input",ev=>{const t=ev.target;if(t.id==="coach-question"){writeDraft(t.value);sizeComposer()}if(t.id==="thread-search"){threadQuery=t.value;updateThreads()}if(t.id==="coach-model"){desktopCoachModel=t.value;try{localStorage.setItem(MODEL_KEY,t.value)}catch{}}if(t.id==="coach-response")coachResponse=t.value;if(page==="builder"&&t.closest(".builder-fold")){const fold=t.closest(".builder-fold"),i=Number(fold.dataset.builderIndex),f=$("builder-form"),summary=fold.querySelector("[data-builder-summary]");if(summary&&f)summary.textContent=builderSummary({sets:f.elements["sets"+i].value,reps:f.elements["reps"+i].value,kg:f.elements["kg"+i]?.value,bodyweight:f.elements["bw"+i].checked,mode:f.elements["mode"+i]?.value,rest:f.elements["rest"+i].value})}if(page==="training"&&t.dataset.field){const s=db.active?.exercises[Number(t.dataset.ex)]?.logs[Number(t.dataset.set)],value=t.value.replace(",",".");if(s&&!s.done&&["reps","kg"].includes(t.dataset.field)&&s[t.dataset.field]!==value){s[t.dataset.field]=value;save();updateAccessory()}}if(page==="schemas"&&t.id==="workout-search"){workoutSearch=t.value;$("workout-results").innerHTML=workoutResults()}if(page==="libraryView"&&t.id==="search"){filters.q=t.value;updateFilters()}});
 document.addEventListener("change",ev=>{const t=ev.target;if(t.id==="trend-metric"){
  trendMetric=t.value;
  t.closest(".volume-panel").outerHTML=weekChart();
@@ -1160,7 +1441,7 @@ document.addEventListener("click",ev=>{const t=ev.target.closest("[data-action]"
  draft=null;historyDraft=null;libraryReturn=false;
 }
 switch(a){
-case "nav":case "back":if(t.dataset.page==="coach"){openCoach();break}navigateFrom(t,a==="back");break;
+case "nav":case "back":if($("dialog").open)$("dialog").close();if(t.dataset.page==="coach"){openCoach();break}navigateFrom(t,a==="back");break;
  case "today-week-day":selected=t.dataset.date;week=monday(selected);go("agenda");break;
 case "agenda-today":selected=dateToday();week=monday(selected);go("agenda");break;
 case "agenda-add":selected=dateToday();week=monday(selected);go("agenda");calendarAdd();break;
@@ -1283,6 +1564,41 @@ case "workout-add-page":case "workout-rename-page":{
   });
   break;
 }
+case "chat-list":threadPicker();break;
+case "chat-options":threadOptions();break;
+case "chat-context":coachSheet("Trainingscontext",coachContext());break;
+case "chat-filter":{
+ threadArchive=!!i;
+ const group=t.closest(".thread-filter");
+ group.querySelectorAll("button").forEach(button=>button.setAttribute("aria-pressed",String(button===t)));
+ updateThreads();break;
+}
+case "chat-open":selectChat(eid);break;
+case "chat-new":selectChat(null);break;
+case "chat-rename":renameThread();break;
+case "chat-archive":archiveThread();break;
+case "chat-suggest":{
+ const input=$("coach-question");
+ if(!input)break;
+ if(!input.value){input.value=t.textContent;writeDraft(input.value);sizeComposer()}
+ input.focus();break;
+}
+case "chat-end":scrollCoachEnd();$("coach-question")?.focus({preventScroll:true});break;
+case "chat-reference":{
+ const turn=currentChat()?.turns.find(item=>item.id===eid);
+ if(turn)selectChat(null,{thread:space().selected,turn:eid});
+ break;
+}
+case "chat-unlink":writeDraft(coachInput(),true);render();$("coach-question")?.focus();break;
+case "chat-backup":void store.originalCoachState(eid).then(data=>{if(data)downloadJSON(data,"fitness-manager-voor-"+(eid||"dev12")+".json")}).catch(()=>alert("Herstelkopie lezen mislukt."));break;
+case "chat-proposal":{
+ const turn=currentChat()?.turns.find(item=>item.id===eid);
+ if(turn?.workout)coachSheet(turn.workout.weeks?"Programma bekijken":"Workout bekijken",coachWorkoutCard(turn));
+ break;
+}
+case "chat-sync":void runCoachSync(eid,true);break;
+case "chat-unpair":void disconnectCoach(eid);break;
+
 case "coach-open":openCoach();break;
  case "coach-native-refresh":void desktopCoachAction(desktopCoachRefresh);break;
  case "coach-native-connect":void desktopCoachAction(async bridge=>{desktopCoachSession=await bridge.connect();await desktopCoachRefresh(bridge)});break;
@@ -1291,11 +1607,11 @@ case "coach-open":openCoach();break;
  case "coach-native-cancel":void desktopCoach()?.cancel().catch(()=>{});break;
  case "coach-native-usage":void desktopCoach()?.usage().catch(()=>{});break;
  case "coach-native-ask":desktopCoachAsk();break;
- case "coach-profile":if($("dialog").open)$("dialog").close();coachProfileDialog();break;
+ case "coach-profile":coachProfileDialog();break;
  case "coach-privacy":coachPrivacy();break;
  case "coach-consent":if($("dialog").open)$("dialog").close();coachConsentDialog();break;
  case "coach-revoke":setCoachConsent(false);if($("dialog").open)$("dialog").close();render();break;
- case "coach-clear":if($("dialog").open)$("dialog").close();coachClear();break;
+ case "coach-clear":coachClear();break;
  case "coach-plan":planCoachWorkout(eid);break;
  case "coach-save-workout":coachSaveWorkout(eid);break;
  case "coach-export":coachExport();break;
@@ -1392,12 +1708,24 @@ document.addEventListener("pointerup",ev=>{if(dragStart&&ev.pointerId===dragStar
 document.addEventListener("pointercancel",()=>{swipeStart=null;dragStart=null;document.querySelectorAll(".drag-target").forEach(c=>c.classList.remove("drag-target"))});
 document.addEventListener("click",ev=>{if(Date.now()<suppressClickUntil){ev.stopImmediatePropagation();ev.preventDefault()}},true);
 
-window.addEventListener("online",()=>{storageStatus();if(page==="coach"&&!desktopCoachBusy&&!$("dialog").open){render();scrollCoachEnd()}});window.addEventListener("offline",()=>{storageStatus();coachCheckedAt=0;if(page==="coach"&&!desktopCoachBusy&&!$("dialog").open){render();scrollCoachEnd()}});
+window.addEventListener("online",()=>{
+ storageStatus();coachCheckedAt=0;
+ if(page==="coach"&&!desktopCoachBusy&&!$("dialog").open){if(desktopCoach())openCoach();else render()}
+});
+window.addEventListener("offline",()=>{
+ storageStatus();coachCheckedAt=0;
+ if(page==="coach"&&!desktopCoachBusy&&!$("dialog").open){
+  const input=$("coach-question"),focused=input&&document.activeElement===input;
+  render();
+  if(focused)$("coach-question")?.focus({preventScroll:true});
+ }
+ for(const scope of Object.keys(coachClients))if(store.coachSync[scope])coachStatusFor(scope,"Offline · lokaal opgeslagen");
+});
 window.addEventListener("storage",ev=>{if(ev.key===COACH_CONSENT_KEY||ev.key===null){coachConsentEpoch++;coachConsentOverride=null;}});
 window.addEventListener("pagehide",()=>{foregroundTicker.sync(false);void queue?.flush()});
 window.addEventListener("beforeunload",ev=>{if(restoreBusy||queue?.status.pending||queue?.status.failure){ev.preventDefault();ev.returnValue=""}});
 desktopWidth.addEventListener("change",()=>{
- if(booted&&["today","progress","programView"].includes(page)&&!$("dialog").open)render();
+ if(booted&&["today","progress","programView","coach"].includes(page)&&!$("dialog").open)render();
  document.querySelectorAll("[data-plan]").forEach(node=>node.draggable=desktopWidth.matches);
 });
 initStorage();

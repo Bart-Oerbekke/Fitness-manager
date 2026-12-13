@@ -1,4 +1,4 @@
-import {normalizeCoachChat} from "./coach-chat.mjs";
+import {normalizeCoachChat,workspace} from "./coach-chat.mjs";
 // Local-only persistence. No authentication, server calls, or user identity.
 export const LEGACY_KEY="fm-local-preview-v1";
 export const DB_NAME="fitness-manager-local";
@@ -59,11 +59,33 @@ export async function openLocalStore({factory=globalThis.indexedDB,legacyRaw=nul
   const db=await openDatabase(factory,name);
   try{
     const row=await atomic(db,existing=>{
-      if(existing)return {result:verifyRecord(existing,legacyRaw)};
-      const created=initialRecord(legacyRaw);return {write:created,result:created};
+      const current=existing?verifyRecord(existing,legacyRaw):initialRecord(legacyRaw);
+      if(current.payload.coachChat?.turns){
+        const chat=workspace(current.payload.coachChat);
+        const next=nextRecord(current,current.revision,{...current.payload,coachChat:chat});
+        next.coachBackup=current.coachBackup??current.payload;
+        return {write:next,result:next};
+      }
+      return existing?{result:current}:{write:current,result:current};
     });
     let closed=false;db.onversionchange=()=>{closed=true;db.close()};
-    return {state:row.payload,revision:row.revision,sync:row.sync??null,hasMigration:!!row.migrationBackup,
+    return {state:row.payload,revision:row.revision,sync:row.sync??null,coachSync:row.coachSync??{},coachCopies:Object.keys(row.coachCopies??{}),hasCoachBackup:!!row.coachBackup,hasMigration:!!row.migrationBackup,
+      async originalCoachState(scope){
+        return atomic(db,current=>({result:scope?current.coachCopies?.[scope]:current.coachBackup??null}));
+      },
+      async coachCheckpoint(expected,scope,meta,payload,backup){
+        if(!["threads","profile"].includes(scope))throw Error("Onbekende koppeling");
+        return atomic(db,current=>{
+          if(current.payload.active)throw Error("Training bezig");
+          const next=nextRecord(current,expected,payload);
+          if(backup){
+            const snapshot=parseBackup(JSON.stringify(current.payload));
+            next.coachCopies={...current.coachCopies,[scope]:snapshot};
+          }
+          next.coachSync={...current.coachSync,[scope]:meta};
+          return {write:next,result:next.revision};
+        });
+      },
       async migration(){
         return atomic(db,current=>({result:current.migrationBackup??null}));
       },
@@ -169,4 +191,4 @@ export function parseBackup(raw){
  const workouts=new Set(state.workouts.map(w=>w.id)),programs=new Set(state.programs.map(p=>p.id));if(state.programs.some(p=>p.entries.some(e=>!workouts.has(e.workoutId)))||state.events.some(e=>e.type==="fitness"&&(!workouts.has(e.workoutId)||e.programId&&!programs.has(e.programId))))fail("ontbrekende workout of programma");
  return state;
 }
-export function restoreRecord(row,expected,payload){const checked=parseBackup(JSON.stringify(payload));if(row?.payload?.active)throw Error("Rond de actieve training eerst af");return {...nextRecord(row,expected,checked),sync:null,restoreBackup:normalizeState(row.payload),restoreBackupAt:Date.now()}}
+export function restoreRecord(row,expected,payload){const checked=parseBackup(JSON.stringify(payload));if(row?.payload?.active)throw Error("Rond de actieve training eerst af");return {...nextRecord(row,expected,checked),sync:null,coachSync:{},restoreBackup:normalizeState(row.payload),restoreBackupAt:Date.now()}}

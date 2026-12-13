@@ -11,12 +11,13 @@ export function trainingSnapshot(input) {
  catch { throw bad("INVALID","Ongeldige trainingsgegevens"); }
 }
 const hash = data => createHash("sha256").update(data).digest("hex");
-function rowValue(row) {
+function rowValue(row,validate) {
  if (!row) return null;
  if (hash(row.payload) !== row.digest) throw bad("CORRUPT","Opslagcontrole mislukt");
- return {revision:row.revision,payload:trainingSnapshot(JSON.parse(row.payload)),mutationId:row.mutation_id};
+ return {revision:row.revision,payload:validate(JSON.parse(row.payload)),mutationId:row.mutation_id};
 }
-export function openSyncStore(path,owner="local"){
+export function openSyncStore(path,owner="local",validator=trainingSnapshot){
+ const validate=input=>{try{return validator(input)}catch{throw bad("INVALID","Ongeldige gegevens")}};
  if(!isAbsolute(path))throw Error("Absolute private database path required");
  const owned=stat=>typeof process.getuid!=="function"||stat.uid===process.getuid();
  const parent=lstatSync(dirname(path));
@@ -41,11 +42,11 @@ export function openSyncStore(path,owner="local"){
   return Object.freeze({
    instance:identity.instance,
    accepted(id){return receipt.get(id)?.revision ?? null},
-   read(){return rowValue(read.get(1))},
-   previous(){return rowValue(read.get(2))},
+   read(){return rowValue(read.get(1),validate)},
+   previous(){return rowValue(read.get(2),validate)},
    write({expectedRevision,mutationId,payload}){
     if(!revision(expectedRevision)||!mutation(mutationId))throw bad("INVALID","Invalid revision or mutation");
-    const validated=trainingSnapshot(payload),raw=JSON.stringify(validated);
+    const validated=validate(payload),raw=JSON.stringify(validated);
     const digest=hash(raw);
     db.exec("BEGIN IMMEDIATE");
     try{
@@ -54,10 +55,10 @@ export function openSyncStore(path,owner="local"){
      if(past && current?.mutation_id!==mutationId) throw bad("CONFLICT","Already processed");
      if(current?.mutation_id===mutationId){
       if(current.digest!==digest||current.revision!==expectedRevision+1)throw bad("CONFLICT","Mutation reused with different content or revision");
-      const result=rowValue(current);db.exec("COMMIT");return result;
+      const result=rowValue(current,validate);db.exec("COMMIT");return result;
      }
      if((current?.revision??0)!==expectedRevision||expectedRevision>=Number.MAX_SAFE_INTEGER)throw bad("CONFLICT","Newer data exists; no overwrite");
-     if(current)rowValue(current);
+     if(current)rowValue(current,validate);
      db.prepare("INSERT INTO receipts VALUES(?,?,?)").run(mutationId,expectedRevision+1,digest);
      if(current)upsert.run(2,current.revision,current.mutation_id,current.digest,current.payload);
      const next=expectedRevision+1;upsert.run(1,next,mutationId,digest,raw);

@@ -152,6 +152,9 @@ Op de samengevoegde ontwikkellijn `feature/release-audit-020` staan de vier ontw
 - Dev.11 voegt trends en programma-analyse toe. De integrale audit staat in AUDIT-020.md. Het releasebesluit staat nog open.
 - Dev.11.2 op `feature/today-progress-020` geeft Vandaag en Progressie een rustiger beginscherm.
 - Dev.11.3 beperkt de dagkaart tot vandaag en brengt de coach terug op het beginscherm.
+- Dev.12 op `feature/coach-design-020` vernieuwt de coach, het gespreksgeheugen en de gedeelde vormgeving.
+- Dev.13 is gereserveerd voor desktopplanning, Workout Builder en progressie.
+- Dev.14 is gereserveerd voor verdere technische opschoning en back-ups.
 
 ## Dev.9
 
@@ -172,3 +175,9 @@ Vergelijk acht weken sporttijd, trainingsbelasting, inspanning, werksets, volume
 Vandaag geeft voorrang aan een lopende training, daarna aan een openstaande activiteit van vandaag en vervolgens aan een resultaat van vandaag. Op een dag zonder activiteit staat er “Vandaag niets gepland”, ook als morgen de volgende training is. Met Activiteit plannen staat de datum op vandaag. De coach is direct bereikbaar. Een tik opent het gesprek zonder een vraag te versturen. De week en herstelregistratie blijven zichtbaar. De uitklapbare rij geeft aan hoeveel extra activiteiten er vandaag volgen. Bij Binnenkort staan de eerstvolgende afspraken na vandaag.
 
 Progressie opent met de geregistreerde sporttijd per dag, het weektotaal en het aantal activiteiten. Historie blijft bovenaan bereikbaar. De gebruiker kiest één analyse per keer. De achtweekse trends, sportbelasting en herstel, spiergroepen, records en eventuele programmaresultaten blijven beschikbaar.
+
+## Dev.12 — Coach en gesprekken
+
+De bestaande geschiedenis blijft als één gesprek beschikbaar. Per gesprek blijven concepten bewaard. Zoek ook op tekst uit antwoorden en namen van workoutvoorstellen. Een gearchiveerd gesprek kun je teruglezen en herstellen. Met **Gebruik advies** begin je een gesprek met één verwijzing die je vóór verzending kunt weghalen. Alleen die ene vraag en dat antwoord worden extra meegenomen. Geen automatische planning of verzending.
+
+De privéapp biedt aparte toestemming per apparaat voor synchronisatie van alle verzonden gesprekken inclusief archief en voor het sportprofiel. Iedere keuze staat standaard uit. Concepten, het gekozen gesprek, het model, de verbinding en toestemming voor delen met ChatGPT blijven lokaal. De trainingskoppeling werkt zelfstandig.

@@ -2,7 +2,7 @@ import {parseBackup} from "./storage.mjs";
 export const MAX_IMPORT_BYTES=32*1024*1024;
 export function backupSummary(state){
  const dates=state.history.map(h=>h.date).sort();
- return {workouts:state.workouts.length,programs:state.programs.length,events:state.events.length,history:state.history.length,recovery:state.recovery.length,custom:state.custom.length,chat:state.coachChat?.turns.length||0,active:!!state.active,latest:dates.at(-1)||""};
+ return {workouts:state.workouts.length,programs:state.programs.length,events:state.events.length,history:state.history.length,recovery:state.recovery.length,custom:state.custom.length,chat:state.coachChat?.threads?.reduce((n,t)=>n+t.turns.length,0)??state.coachChat?.turns?.length??0,active:!!state.active,latest:dates.at(-1)||""};
 }
 // Each candidate uses the existing strict validator, never auto merged/restored.
 export function readImportCandidates(raw){

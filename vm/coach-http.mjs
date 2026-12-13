@@ -5,7 +5,7 @@ const script=readFileSync(new URL("./coach-test.js",import.meta.url));
 const MAX_BODY=128*1024,MAX_PROMPT=100000;
 class HttpError extends Error{constructor(status,message){super(message);this.status=status}}
 const fail=(s,m)=>{throw new HttpError(s,m)};
-export function createCoachHttp({client,owner,origin,now=Date.now,syncStore=null,appAssets=new Map()}){
+export function createCoachHttp({client,owner,origin,now=Date.now,syncStore=null,coachStores={},appAssets=new Map()}){
  if(typeof owner!=="string"||!owner.trim()||/[\r\n]/.test(owner))throw Error("Missing owner");
  const url=new URL(origin);
  if(url.protocol!=="https:"||!url.hostname.endsWith(".ts.net")||url.origin!==origin||url.port)throw Error("Invalid private HTTPS origin");
@@ -35,6 +35,7 @@ export function createCoachHttp({client,owner,origin,now=Date.now,syncStore=null
   for await(const part of req){n+=part.length;if(n>limit){req.destroy();fail(413,"Verzoek te groot.")}parts.push(part)}
   try{return JSON.parse(Buffer.concat(parts).toString("utf8"))}catch{fail(400,"Ongeldige JSON.")}
  }
+ const stores=new Map([["/api/sync",syncStore],["/api/sync/profile",coachStores.profile],["/api/sync/threads",coachStores.threads]]);
  const server=createServer(async(req,res)=>{
   try{
    // Trust only the local Tailscale Serve proxy on a single-user VM.
@@ -48,30 +49,32 @@ export function createCoachHttp({client,owner,origin,now=Date.now,syncStore=null
    }
    if(req.method==="GET"&&req.url==="/")return send(res,200,page,"text/html; charset=utf-8");
    if(req.method==="GET"&&req.url==="/coach-test.js")return send(res,200,script,"text/javascript; charset=utf-8");
-   if((req.url==="/api/sync" || req.url==="/api/sync/previous") && syncStore){
+   const previous=req.url.endsWith("/previous");
+   const channel=stores.get(previous?req.url.slice(0,-9):req.url);
+   if(channel){
     if(req.headers["x-fm-request"]!=="sync-v1" || (req.method==="POST" && req.headers.origin!==origin)) fail(403,"Ongeldige herkomst.");
     syncAttempts=syncAttempts.filter(t=>now()-t<60000);
     if(syncAttempts.length>=90)fail(429,"Synchronisatie tijdelijk begrensd.");
     syncAttempts.push(now());
-    const instance=syncStore.instance;
-    if(req.url==="/api/sync/previous"){
+    const instance=channel.instance;
+    if(previous){
      if(req.method!=="GET")fail(405,"Ongeldige methode.");
-     return send(res,200,{instance,head:syncStore.previous()});
+     return send(res,200,{instance,head:channel.previous()});
     }
     if(req.method==="GET"){
      const pending=req.headers["x-fm-mutation"];
-     const head=syncStore.read();
+     const head=channel.read();
      if(!pending && head && req.headers["x-fm-head"]===instance+"."+head.mutationId)return send(res,200,{instance,unchanged:head.mutationId,revision:head.revision});
-     return send(res,200,{instance,head,accepted:pending?syncStore.accepted(pending):null});
+     return send(res,200,{instance,head,accepted:pending?channel.accepted(pending):null});
     }
     if(req.method==="POST"){
      const data=await body(req,10*1024*1024+1024);
      if(!data || data.instance!==instance)fail(409,"Controleer de gekoppelde opslag.");
      try{
-      const head=syncStore.write(data);
+      const head=channel.write(data);
       return send(res,200,{instance,head});
      }catch(error){
-      if(error.code==="INVALID")fail(422,"Ongeldige trainingsgegevens.");
+      if(error.code==="INVALID")fail(422,"Ongeldige gegevens.");
       if(error.code==="CONFLICT")fail(409,"Nieuwere gegevens beschikbaar.");
       fail(503,"Synchronisatie tijdelijk niet beschikbaar.");
      }
