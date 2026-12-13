@@ -204,3 +204,9 @@ De keuzelijst boven de grafiek behoudt focus. Naast de balken staan waarden en d
 ## Dev.11.1 — integrale controle
 
 Bij een herstelconflict staan de waarden van beide apparaten in één tabel. Per onafhankelijk verschil is een keuze verplicht. Complexe of onderling afhankelijke verschillen blijven uitklapbaar. De builder houdt het selectievakje en het label Drop bijeen. De bediening van de grafiek behoudt focus bij een binnenkomende update.
+
+## Dev.11.2 — minder informatie tegelijk
+
+Op Vandaag staat één hoofdactie. De compacte week toont per dag een sportsymbool. De volledige dagbeschrijving is beschikbaar voor schermlezers. De rij voor herstel blijft zichtbaar. Meer vandaag bevat onder meer het coachadvies en de actieve programma’s. Op de laptop staan de training en de week naast elkaar. Nieuw opent de bestaande keuze voor workout of programma.
+
+Progressie gebruikt één blauwe weekgrafiek zonder legenda. Op dagen zonder sporttijd blijft het spoor leeg. Een lege week krijgt één korte melding. Op de telefoon staan de analyseknoppen onder de grafiek, op de laptop ernaast. Elke analyse opent apart. Terug brengt de focus naar de gekozen rij. Historie en de vaste navigatie blijven direct bruikbaar.

@@ -154,3 +154,9 @@ Bewaar externe tokens buiten de trainingsdatabase op de server. Gebruik bron, sp
 De server accepteert alleen complete lijsten. Een ongewijzigd antwoord bevat uitsluitend instantie, mutatie-ID en revisie, die alle drie moeten overeenkomen. Een onbevestigde verzending moet bij een gelijk gebleven revisie eerst worden afgehandeld, ook wanneer de lokale bewerking inmiddels ongedaan is gemaakt. Daarna kan de nieuwe toestand worden verzonden. Conflicten worden per registratie beoordeeld en de combinatie wordt opnieuw gevalideerd. Dubbele afronding of incompatibele programma-agenda’s vereisen een complete versie. De lokale herstelkopie blijft beschikbaar.
 
 De reproduceerbare browserproef in `scripts/test-browser.mjs` gebruikt een tijdelijke map, een lokaal certificaat en een gesimuleerde Tailscale-proxy. Voer uit na de build met de lokale HTTP-server op poort 8000 en Chromium via CHROME_BIN. Gebruik een schone ontwikkelcheckout. De updateproef vervangt en herstelt tijdelijk de appversie en workercachenaam in de bronbestanden.
+
+## Dev.11.2 — schermen en navigatie
+
+`src/app.mjs` kiest de hoofdactie met de bestaande agenda, trainingsstatus en historie. De weekgrafiek gebruikt alleen uitgevoerde activiteiten uit de historie. Het overzicht, de sportbelasting en de spiergroepen delen de gekozen maandag en begrenzen vooruit bladeren tot de huidige week. De achtweekse trends blijven gerekend vanaf de huidige week.
+
+`progressDetail` maakt alleen de gekozen analyse aan. Het onderwerp is onderdeel van de sleutel voor de scrollpositie. Terug vanuit een oefening herstelt de betreffende analyse. De serviceworker gebruikt `fitness-manager-shell-v46`. Het opslagformaat, de synchronisatie, de coachverbinding en het native prototype blijven gelijk.

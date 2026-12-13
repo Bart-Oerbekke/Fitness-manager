@@ -316,3 +316,23 @@ De GitHub-browsertest gebruikt nu ook tijdelijke privé-SQLite, een initiële ko
 - Na herstart van alleen de bestaande gebruikersdienst bleef deze ruim een uur actief zonder automatische herstart. Bestandsrechten, integriteit en lege beginstand van SQLite zijn gecontroleerd. De privé-API gaf 200 met de vereiste header, 403 zonder die header en `no-store` op de geldige respons. De coach meldde een actieve sessie en gaf een modellijst terug. Er is geen AI-bericht verstuurd.
 - In een afzonderlijk Chromium-profiel begon de update op dev.7.1. Bij de eerste poging verscheen het beginscherm niet binnen 30 seconden. Na sluiten en heropenen van hetzelfde profiel was dev.11.1 actief. Offline herladen op telefoonformaat en de desktopweek met zeven dagen slaagden. Het koppelscherm is geopend en geannuleerd. Alleen een leesverzoek is verstuurd, de synchronisatie bleef uit.
 - Nog te bevestigen op de bronapparaten. Bij de eerste koppeling zijn een onafhankelijke back-up en vergelijking van de werkelijke historie belangrijk. Het bewaren van de vorige appversie op de VM beschermt de lokale gegevens van een telefoon niet.
+
+## 0.20.0-dev.11.2 — rustigere start en progressie
+
+Uitgangspunt is 67a947a met dezelfde app als de geïnstalleerde 299d99b. Doel is minder gelijktijdige informatie op Vandaag en Progressie. Een actieve training moet direct hervatbaar blijven. Herstel, coach, historie, grafieken, spiergroepen, programma's en records moeten bereikbaar blijven. Risico's zijn verborgen acties, verlies van de gekozen week en onjuiste terugnavigatie. Alleen schermen, versie, tests en documentatie wijzigen. De privéapp blijft op dev.11.1.
+
+### Beoordeling op 13 december 2026
+
+Zelfreview van de code, interacties en het ontwerp op `feature/today-progress-020`.
+
+| Controle | Uitkomst |
+| --- | --- |
+| Vandaag | Eén hoofdactie, één weekstrook en een directe herstelknop. Starten en hervatten, lege planning, twee afspraken op één dag, een toekomstige afspraak en het bekijken van een voltooid resultaat zijn in Chromium doorlopen. |
+| Progressie | Eén weekgrafiek of een korte melding bij een lege week. Historie en de losse analyses zijn bereikbaar. Met voorbeeldgegevens zijn alle vijf onderwerpen geopend en is vanuit een oefening terug naar de records genavigeerd. |
+| Beeld en bediening | Schermafbeeldingen op 390 × 844 en 1366 × 800 beoordeeld. De vaste navigatie en wit-blauwe stijl blijven behouden. Controles op breedtes van 320, 375, 390 en 430 px, bediening met Enter en focusherstel na teruggaan zijn geslaagd. |
+| Techniek | `npm run check`, 113 tests via `npm test`, `npm run build`, `git diff --check` en de volledige Chromium-proef in `scripts/test-browser.mjs` zijn geslaagd. |
+| Gegevens | Aanvullende lokale proef met twee browserprofielen, SQLite en testgegevens. Offline loggen, herladen, hervatten, afronden, terugkoppeling naar het laptopoverzicht, bescherming van een open concept en een herstelconflict zijn gecontroleerd. |
+
+Tijdens de review bleek dat de spiergroepen een andere week konden tonen dan het overzicht. De drie weekkeuzes delen nu één datum. De overgang naar een eerdere week en terug is opnieuw gecontroleerd. Na een afgeronde activiteit zonder nieuwe planning kon de kaart ten onrechte alleen een lege planning tonen. Die kaart opent nu het resultaat. De browsercontrole voor het ingeklapte coachadvies gebruikt `checkVisibility()` omdat Chromium ook voor verborgen inhoud een rechthoek kan teruggeven.
+
+De browserproeven gebruikten synthetische gegevens en een lokale simulatie van de privéverbinding. Een fysieke iPhone, persoonlijke gegevens en de actieve installatie vallen buiten deze controle. Automatische Vercel-publicatie voor deze branch staat uit. Geen merge of installatie uitgevoerd.

@@ -43,7 +43,7 @@ try{
  async function reviewLayout(label,selector=''){
    for(const width of [320,375,390,430]){
      await cdp('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:true});
-     const layout=await evaluate("(()=>{const root=document.querySelector('#app'),buttons=[...root.querySelectorAll('.period-bar button,.icon-btn,.menu-icon,.session-options,.he-remove,.check')].filter(b=>b.getClientRects().length),r=root.getBoundingClientRect();return {width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth+1,targets:buttons.filter(b=>{const x=b.getBoundingClientRect();return x.width<43.5||x.height<43.5}).map(b=>b.dataset.action),unnamed:buttons.filter(b=>!b.getAttribute('aria-label')&&!b.textContent.trim()).map(b=>b.dataset.action),icons:buttons.filter(b=>b.matches('.period-bar button')&&!b.querySelector('svg')).length,missing:!document.querySelector("+JSON.stringify(selector||'#app')+")}})()");
+     const layout=await evaluate("(()=>{const root=document.querySelector('#app'),buttons=[...root.querySelectorAll('.period-bar button,.icon-btn,.menu-icon,.session-options,.he-remove,.check,.overview-action,.reference-training button,.progress-history-link')].filter(b=>b.getClientRects().length),r=root.getBoundingClientRect();return {width:innerWidth,overflow:document.documentElement.scrollWidth>innerWidth+1,targets:buttons.filter(b=>{const x=b.getBoundingClientRect();return x.width<43.5||x.height<43.5}).map(b=>b.dataset.action),unnamed:buttons.filter(b=>!b.getAttribute('aria-label')&&!b.textContent.trim()).map(b=>b.dataset.action),icons:buttons.filter(b=>b.matches('.period-bar button')&&!b.querySelector('svg')).length,missing:!document.querySelector("+JSON.stringify(selector||'#app')+")}})()");
      assert.equal(layout.missing,false,label+' exists '+width);assert.equal(layout.overflow,false,label+' horizontal overflow '+width);assert.deepEqual(layout.targets,[],label+' target sizes '+width);assert.deepEqual(layout.unnamed,[],label+' accessible names '+width);assert.equal(layout.icons,0,label+' period icons '+width);
    }
    console.log('PASS_UX_LAYOUT '+label);
@@ -60,15 +60,14 @@ try{
 
  await reloadOffline('offline app reopened');
  await reviewLayout('Vandaag','.today-shell');
- assert.deepEqual(await evaluate("[...document.querySelector('.dashboard').children].map(e=>e.classList.contains('reference-training')?'training':e.classList.contains('reference-week')?'week':e.classList.contains('reference-coach')?'coach':e.classList.contains('reference-more')?'more':'unexpected')"),['training','week','coach','more']);
+ assert.deepEqual(await evaluate("[...document.querySelector('.dashboard').children].map(e=>e.classList.contains('reference-training')?'training':e.classList.contains('reference-week')?'week':e.dataset.action==='recovery'?'recovery':e.classList.contains('reference-more')?'more':'unexpected')"),['training','week','recovery','more']);
  assert.equal(await evaluate("document.querySelectorAll('.today-shell img').length"),0);
  assert.equal(await evaluate("document.querySelectorAll('.reference-week-day').length"),7);
  assert.equal(await evaluate("getComputedStyle(document.body).backgroundColor"),"rgb(250, 250, 250)");
  assert.equal(await evaluate("document.querySelector('.reference-more').open"),false);
  assert.equal(await evaluate("[...document.querySelectorAll('#nav button span')].map(e=>e.textContent).join('|')"),"Vandaag|Planning|Training|Progressie|Coach");
- await evaluate("document.querySelector('.reference-more').open=true");
- assert.ok(await evaluate("!!document.querySelector('.reference-more [data-action=recovery]')"));
- await evaluate("document.querySelector('.reference-more').open=false");
+ assert.ok(await evaluate("document.querySelector('.dashboard > [data-action=recovery]').getClientRects().length>0"));
+ assert.equal(await evaluate("document.querySelector('.reference-more .coach-tile').checkVisibility()"),false);
  await click('#nav [data-page="coach"]');
  assert.equal(await evaluate("document.querySelector('#nav [aria-current=page]').dataset.page"),'coach');
  assert.ok(await evaluate("!!document.querySelector('#app [data-page=settings]')"));
@@ -81,8 +80,9 @@ try{
  await click('#nav [data-page="today"]');
  assert.ok(await evaluate("window.todayBefore===document.querySelector('.today-shell')"),'same tab preserves DOM');
  console.log('PASS_IPHONE_TODAY_NAV');
- assert.ok(await evaluate("document.querySelector('.coach-tile').textContent.includes('Personal Trainer')"));
- await click('[data-action="coach-open"]');
+ await click('.reference-more summary');
+ assert.ok(await evaluate("document.querySelector('.coach-tile').checkVisibility()&&document.querySelector('.coach-tile').textContent.includes('Personal Trainer')"));
+ await click('.reference-more [data-action="coach-open"]');
  await reviewLayout('Personal Trainer','.coach-screen');
  assert.equal(await evaluate("document.querySelectorAll('.coach-day').length"),7);
  assert.equal(await evaluate("document.querySelectorAll('[data-action=coach-draft]').length"),0);
@@ -217,14 +217,14 @@ try{
  assert.ok(await evaluate("!!document.querySelector('.cal-shell')"));
  console.log('PASS_AGENDA_ROUTES');
  await openSettings();
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11.1');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11.2');
  await click('[data-action="update-check"]');
  assert.ok(await evaluate("document.querySelector('#update-message').textContent.includes('Geen internet')"));
  await cdp('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
  // Change served files in this disposable CI checkout only; restore in finally.
  originalApp=await readFile('src/app.mjs','utf8');originalSW=await readFile('sw.js','utf8');
- await writeFile('src/app.mjs',originalApp.replace('const APP_VERSION="0.20.0-dev.11.1"','const APP_VERSION="0.20.0-dev.11.1-preview.2-test"'));
- await writeFile('sw.js',originalSW.replace('fitness-manager-shell-v45','fitness-manager-shell-v45-ci-update'));
+ await writeFile('src/app.mjs',originalApp.replace('const APP_VERSION="0.20.0-dev.11.2"','const APP_VERSION="0.20.0-dev.11.2-preview.2-test"'));
+ await writeFile('sw.js',originalSW.replace('fitness-manager-shell-v46','fitness-manager-shell-v46-ci-update'));
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-check]:not([disabled])')"),'update check ready');
  await click('[data-action="update-check"]');
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-apply]:not([disabled])')"),'new worker waiting');
@@ -275,24 +275,49 @@ try{
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-apply]:not([disabled])')"),'update available after workout');
  console.log('PASS_UPDATE_TRAINING_GUARD');
  await click('#nav [data-page="progress"]');
+ await reviewLayout('Progressie','.week-focus');
+ assert.equal(await evaluate("document.querySelectorAll('.time-days li[aria-label]').length"),7);
+ assert.ok(await evaluate("!document.querySelector('.load-panel,.muscle-panel,.volume-chart,.records-panel')&&!!document.querySelector('.progress-history-link')"));
+ assert.equal(await evaluate("document.querySelector('[data-action=summary-week]:last-child').disabled"),true);
+ await evaluate("window.stableProgressHeader=document.querySelector('#app .screen-header');window.stableLinks=document.querySelector('.analysis-links')");
+ await click('[data-action="summary-week"][data-n="-1"]');
+ assert.ok(await evaluate("window.stableProgressHeader===document.querySelector('#app .screen-header')&&window.stableLinks===document.querySelector('.analysis-links')&&!!document.querySelector('.week-focus .empty-week')"));
+ await click('[data-action="summary-week"][data-n="1"]');
+ assert.equal(await evaluate("document.querySelectorAll('.time-days li').length"),7);
+ async function openTopic(topic,label,selector){
+   await click('[data-action=progress-topic][data-id='+topic+']');
+   assert.equal(await evaluate("document.querySelector('#nav [aria-current=page]').dataset.page"),'progress');
+   await reviewLayout(label,selector);
+ }
+ async function closeTopic(topic){
+   await click('.screen-header [data-action=back]');
+   assert.equal(await evaluate("document.activeElement.dataset.id"),topic);
+ }
+ await openTopic('load','Belasting en herstel','.load-panel');
  assert.ok(await evaluate("document.querySelector('.load-panel').textContent.includes('Sportbelasting')"));
  await click('[data-action="recovery"]');
  await click('#dialog[open] button[type=submit]');
  assert.ok(await evaluate("document.querySelector('.recovery-metrics').textContent.includes('3/5')"));
- await reviewLayout('Progressie','.muscle-panel');
+ await evaluate("window.stableProgressHeader=document.querySelector('#app .screen-header');window.originalLoad=document.querySelector('.load-panel')");
+ await click('[data-action="load-week"][data-n="-1"]');
+ assert.ok(await evaluate("window.stableProgressHeader===document.querySelector('#app .screen-header')&&window.originalLoad!==document.querySelector('.load-panel')"));
+ await click('[data-action="load-week"][data-n="1"]');
+ await closeTopic('load');
+ await openTopic('trends','Trends per week','.volume-chart');
  await evaluate("(()=>{const n=document.querySelector('#trend-metric');n.value='energy';n.dispatchEvent(new Event('change',{bubbles:true}))})()");
  assert.equal(await evaluate("document.querySelectorAll('.volume-chart strong').length"),8);
  assert.equal(await evaluate("document.activeElement.id"),"trend-metric");
  assert.equal(await evaluate("document.querySelector('.volume-chart div:last-child strong').textContent"),"3");
  console.log('PASS_EIGHT_WEEK_TRENDS');
- await evaluate("window.stableProgressHeader=document.querySelector('#app .screen-header');window.stableMuscle=document.querySelector('.muscle-panel')");
- await click('[data-action="load-week"][data-n="-1"]');
- assert.ok(await evaluate("window.stableProgressHeader===document.querySelector('#app .screen-header')&&window.stableMuscle===document.querySelector('.muscle-panel')"));
- await click('[data-action="load-week"][data-n="1"]');
- await evaluate("window.stableLoad=document.querySelector('.load-panel')");
+ await closeTopic('trends');
+ await openTopic('muscles','Spiergroepen','.muscle-panel');
+ await evaluate("window.stableProgressHeader=document.querySelector('#app .screen-header');window.originalMuscle=document.querySelector('.muscle-panel')");
  await click('[data-action="muscle-week"][data-n="-1"]');
- assert.ok(await evaluate("window.stableLoad===document.querySelector('.load-panel')&&window.stableProgressHeader===document.querySelector('#app .screen-header')"));
+ assert.ok(await evaluate("window.originalMuscle!==document.querySelector('.muscle-panel')&&window.stableProgressHeader===document.querySelector('#app .screen-header')"));
  await click('[data-action="muscle-week"][data-n="1"]');
+ await closeTopic('muscles');
+ console.log('PASS_PROGRESS_OVERVIEW_AND_TOPICS');
+ await openTopic('records','Persoonlijke records','.records-panel');
  assert.ok(await evaluate("document.querySelector('.records-panel .progress-list-row')!==null"));
  await click('.records-panel [data-action="progress-open"]');
  assert.ok(await evaluate("document.querySelector('.exercise-chart-panel .progress-chart')!==null"));
@@ -407,6 +432,7 @@ try{
  await click('[data-action="finish"]');
  await click('#dialog[open] button[type=submit]');
  await click('#nav [data-page="progress"]');
+ await click('[data-action=progress-topic][data-id=muscles]');
  assert.ok(await evaluate("document.querySelector('.muscle-panel')?.textContent.includes('sets')"));
  assert.equal(await evaluate("/\\bkg\\b/i.test(document.querySelector('.muscle-panel').textContent)"),false);
  console.log('PASS_MUSCLE_SETS_ONLY');
@@ -428,7 +454,7 @@ try{
  await click('#nav [data-page="agenda"]');
  assert.ok(await evaluate("document.querySelector('.cal-day-agenda').textContent.includes('Offline test')"));
  await openSettings();
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11.1-preview.2-test');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11.2-preview.2-test');
  console.log('PASS_APP_UPDATE');
  // Management UI: exercise the archive, resume and history flows before final backup restore.
  await click('#nav [data-page="schemas"]');
@@ -657,7 +683,7 @@ try{
  const mockRegistration=await cdp('Page.addScriptToEvaluateOnNewDocument',{source:mockScript});
  await cdp('Page.navigate',{url:'http://127.0.0.1:'+testPort+'/'});
  await wait(()=>evaluate("!!document.querySelector('.today-shell') && !document.querySelector('#app').inert"),'mock coach isolated app');
- await click('[data-action="coach-open"]');
+ await click('#nav [data-page="coach"]');
  await wait(()=>evaluate("document.querySelector('#coach-model')?.value==='test'&&!document.querySelector('[data-action=coach-native-ask]').disabled"),'mock model ready');
  await reviewLayout('Chat coach mobile','.coach-conversation');
  assert.ok(await evaluate("(()=>{const b=document.querySelector('[data-action=coach-native-ask]'),r=b.getBoundingClientRect();return b.getAttribute('aria-label')==='Verstuur bericht'&&r.width>=43.5&&r.height>=43.5&&document.querySelector('.coach-messages').tabIndex===0})()"));
@@ -696,12 +722,12 @@ try{
  assert.equal(data.workouts.length,1);assert.equal(data.workouts[0].name,"Coach synthetic workout");assert.equal(data.events.length,0);assert.equal(data.turns,2);
  await cdp('Page.reload');
  await wait(()=>evaluate("!!document.querySelector('.today-shell')&&!document.querySelector('#app').inert"),'coach history reload');
- await click('[data-action="coach-open"]');
+ await click('#nav [data-page="coach"]');
  await wait(()=>evaluate("document.querySelectorAll('.coach-assistant').length===2 && !document.querySelector('[data-action=coach-native-ask]').disabled"),'chat persisted after reload');
  await openSettings();
  await click('[data-action="coach-revoke"]');
  await click('#nav [data-page="today"]');
- await click('[data-action="coach-open"]');
+ await click('#nav [data-page="coach"]');
  await wait(()=>evaluate("!document.querySelector('[data-action=coach-native-ask]').disabled"),'coach after revoke');
  await evaluate("document.querySelector('#coach-question').value='Nog een vraag';document.querySelector('#coach-question').dispatchEvent(new Event('input',{bubbles:true}))");
  await click('[data-action="coach-native-ask"]');
@@ -741,10 +767,10 @@ try{
  await wait(()=>evaluate("location.hostname==='foundation-test.ts.net' && !!document.querySelector('.today-shell') && !window.fmCoach"),'private PWA boot without SDK');
  await wait(()=>evaluate("!!navigator.serviceWorker.controller"),'private PWA worker installed',45000);
  assert.ok(await evaluate("navigator.serviceWorker.controller.scriptURL.endsWith('/app/sw.js')"));
- await click('[data-action="coach-open"]');
+ await click('#nav [data-page="coach"]');
  await wait(()=>evaluate("document.querySelector('.coach-conversation')?.textContent.includes('Niet verbonden') && !document.querySelector('[data-action=coach-native-refresh]').disabled"),'private no AI remains usable');
  await openSettings();
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11.1');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11.2');
  assert.ok(await evaluate("!document.querySelector('#update-message').textContent.includes('Desktopversie')"));
  assert.equal(syncStore.read(),null);
  await click('#sync-now');
@@ -771,10 +797,10 @@ try{
  const oldHash=createHash('sha256').update(changedAsset.data).digest('hex'),newHash=createHash('sha256').update(changed).digest('hex');
  builtAssets.set(changedPath,{...changedAsset,data:changed});
  const worker=builtAssets.get('/app/sw.js'),appAsset=builtAssets.get('/app/src/app.mjs');
- const updatedWorker=worker.data.toString().replace('fitness-manager-shell-v45','fitness-manager-shell-v45-private-ci-update').replace(oldHash,newHash);
+ const updatedWorker=worker.data.toString().replace('fitness-manager-shell-v46','fitness-manager-shell-v46-private-ci-update').replace(oldHash,newHash);
  assert.ok(updatedWorker.includes(newHash));
  builtAssets.set('/app/sw.js',{...worker,data:Buffer.from(updatedWorker)});
- builtAssets.set('/app/src/app.mjs',{...appAsset,data:Buffer.from(appAsset.data.toString().replace('const APP_VERSION="0.20.0-dev.11.1"','const APP_VERSION="0.20.0-dev.11.1-private-test"'))});
+ builtAssets.set('/app/src/app.mjs',{...appAsset,data:Buffer.from(appAsset.data.toString().replace('const APP_VERSION="0.20.0-dev.11.2"','const APP_VERSION="0.20.0-dev.11.2-private-test"'))});
  await click('[data-action="update-check"]');
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-apply]:not([disabled])')"),'private worker update with media reuse',45000);
  assert.equal(mediaRequests-firstMediaCount,1,'only changed illustration downloaded');
@@ -783,7 +809,7 @@ try{
  await click('[data-action="update-apply"]');
  await wait(()=>evaluate("!!document.querySelector('.today-shell') && !document.querySelector('#app').inert"),'private update applied');
  await openSettings();
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11.1-private-test');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11.2-private-test');
  await cdp('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
  await reloadOffline('private PWA offline reload');
  await openSettings();
