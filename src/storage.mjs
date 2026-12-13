@@ -62,7 +62,27 @@ export async function openLocalStore({factory=globalThis.indexedDB,legacyRaw=nul
       const created=initialRecord(legacyRaw);return {write:created,result:created};
     });
     let closed=false;db.onversionchange=()=>{closed=true;db.close()};
-    return {state:row.payload,revision:row.revision,
+    return {state:row.payload,revision:row.revision,sync:row.sync??null,hasMigration:!!row.migrationBackup,
+      async migration(){
+        return atomic(db,current=>({result:current.migrationBackup??null}));
+      },
+      async checkpoint(expected,sync,payload,backup){
+        // Keep the application state, retry envelope and common ancestor in one transaction.
+        return atomic(db,current=>{
+          const next=nextRecord(current,expected,payload);
+          if(current.payload.active)throw Error("Training bezig");
+          if(backup==="initial"&&!current.migrationBackup){
+            next.migrationBackup=parseBackup(JSON.stringify(current.payload));
+            if(JSON.stringify(next.migrationBackup)!==JSON.stringify(current.payload))throw Error("Controle van de herstelkopie mislukt");
+          }
+          if(backup){
+            next.restoreBackup=parseBackup(JSON.stringify(current.payload));
+            next.restoreBackupAt=Date.now();
+          }
+          next.sync=sync;
+          return {write:next,result:next.revision};
+        });
+      },
       async write(expected,payload){
         if(closed)throw Error("Database is gesloten; herlaad de app na export");
         return atomic(db,existing=>{const next=nextRecord(existing,expected,payload);return {write:next,result:next.revision}});
@@ -142,4 +162,4 @@ export function parseBackup(raw){
  const workouts=new Set(state.workouts.map(w=>w.id)),programs=new Set(state.programs.map(p=>p.id));if(state.programs.some(p=>p.entries.some(e=>!workouts.has(e.workoutId)))||state.events.some(e=>e.type==="fitness"&&(!workouts.has(e.workoutId)||e.programId&&!programs.has(e.programId))))fail("ontbrekende workout of programma");
  return state;
 }
-export function restoreRecord(row,expected,payload){const checked=parseBackup(JSON.stringify(payload));if(row?.payload?.active)throw Error("Rond de actieve training eerst af");return {...nextRecord(row,expected,checked),restoreBackup:normalizeState(row.payload),restoreBackupAt:Date.now()}}
+export function restoreRecord(row,expected,payload){const checked=parseBackup(JSON.stringify(payload));if(row?.payload?.active)throw Error("Rond de actieve training eerst af");return {...nextRecord(row,expected,checked),sync:null,restoreBackup:normalizeState(row.payload),restoreBackupAt:Date.now()}}

@@ -141,3 +141,10 @@ User screenshot is the authoritative Today design: white/neutral gray, blue prim
 
 ## Desktop & Sync dev.8 (staged)
 One private app, laptop planning/management and unchanged mobile training UI. Desktop sidebar, wide calendar, multi-column builder; drag-and-drop must retain existing accessible move path. Shared training data on bart-ai only after explicit setup, offline local logging and durable reconnect; never overwrite competing revisions without review. Keep coach chat/profile and consent local until separately designed. Stage 1 is layout and isolated storage prototype only; no automatic synchronization yet.
+
+## Roadmap 0.20.0
+
+- Dev.8 combineert laptopplanning met mobiel loggen via de persoonlijke server. Koppeling is opt-in per apparaat. Bij een conflict bekijk je beide versies en bevestig je een oplossing. Actieve trainingen blijven lokaal tot afronding. Profiel, gesprekken en toestemming blijven apparaatgebonden om gegevensdeling en AI-toestemming afzonderlijk te houden.
+- Dev.9 richt zich op dupliceren, blokken, warming-up, bediening en conceptbehoud.
+- Dev.10 voegt meerweekse coachvoorstellen toe met expliciete beoordeling en validatie.
+- Dev.11 voegt trends en programma-analyse toe. Daarna volgen de integrale audit en het afzonderlijke releasebesluit.

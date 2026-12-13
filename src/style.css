@@ -704,17 +704,18 @@ nav.navvisible{background:#fafafa;border-color:#d7d7d9;max-width:540px;margin:au
 :root{--surface:#fff;--surface-1:#f0f0f1;--surface-2:#fff;--stroke:#dedfe2}
 .filter-count{color:#fff}.card{background:#f0f0f1}.coach-hero{background:#f0f0f1}.coach-error{border-left-color:#a96b2c}
 
+.desktop-only{display:none!important}
 /* dev.8 preview: wide-screen workspace only. Mobile layout stays unchanged. */
 @media (min-width: 1000px) {
   body{background:#f8f9fc}
   main#app{max-width:1180px;padding:24px 32px 100px;margin-inline:auto;min-width:0}
-  body:has(nav.navvisible) main#app{margin-left:224px;margin-right:0;max-width:1600px}
-  nav#nav.navvisible{inset:0 auto 0 0;width:224px;max-width:none;margin:0;padding:24px 14px;
+  body:has(nav:is(.navvisible,.workspace-nav)) main#app{margin-left:224px;margin-right:0;max-width:1600px}
+  nav#nav:is(.navvisible,.workspace-nav){display:flex;position:fixed;inset:0 auto 0 0;width:224px;max-width:none;margin:0;padding:24px 14px;
     flex-direction:column;align-items:stretch;justify-content:flex-start;gap:6px;border:0;border-right:1px solid #e0e5ee;background:#fff;overflow-y:auto}
-  nav#nav.navvisible::before{content:"Fitness Manager";font-weight:750;font-size:19px;letter-spacing:-.6px;color:#17233d;padding:12px 10px 24px}
-  nav#nav.navvisible button{flex:none;max-width:none;width:100%;min-height:48px;display:flex;flex-direction:row;justify-content:flex-start;gap:12px;padding:10px 12px;font-size:14px;text-align:left;color:#536176}
-  nav#nav.navvisible button.active{background:#edf3ff;color:var(--orange)}
-  nav#nav.navvisible button.active::before{display:none}
+  nav#nav:is(.navvisible,.workspace-nav)::before{content:"Fitness Manager";font-weight:750;font-size:19px;letter-spacing:-.6px;color:#17233d;padding:12px 10px 24px}
+  nav#nav:is(.navvisible,.workspace-nav) button{flex:none;max-width:none;width:100%;min-height:48px;display:flex;flex-direction:row;justify-content:flex-start;gap:12px;padding:10px 12px;font-size:14px;text-align:left;color:#536176}
+  nav#nav:is(.navvisible,.workspace-nav) button.active{background:#edf3ff;color:var(--orange)}
+  nav#nav:is(.navvisible,.workspace-nav) button.active::before{display:none}
   #app[data-view="today"]{padding:32px 40px 72px}
   .reference-today .dashboard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
   .reference-today .reference-training{grid-row:span 2}
@@ -744,7 +745,67 @@ nav.navvisible{background:#fafafa;border-color:#d7d7d9;max-width:540px;margin:au
   #app[data-view="settings"] .settings-stack{max-width:850px;margin-inline:auto}
   #app[data-view="training"],#app[data-view="preview"]{max-width:680px}
 }
-@media (min-width: 1450px) {
+@media (min-width: 1300px) {
   .cal-shell .cal-week-list{grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
   .cal-shell .cal-week-day{min-height:300px;padding:7px}
+}
+#sync-alert {background:#fff3dc;color:#704008;text-align:center;padding:10px;font-size:14px}
+.sync-diff pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto}
+.sync-diff summary {cursor:pointer;font-weight:600;padding:8px 0}
+#sync-message {font-weight:600;color:#264578}
+@media(min-width:1000px){
+  button,summary {cursor:pointer}
+  button:disabled {cursor:default}
+  :focus-visible {outline:3px solid #265cde;outline-offset:2px}
+  .desktop-only {display:block!important}
+  .desktop-only.overview,.desktop-only.plan-weeks {display:grid!important}
+  .overview,.progress-dashboard,.program-workouts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+  .overview {margin:20px 0}
+  .overview>div,.volume-panel {background:#fff;border:1px solid #e0e5ee;padding:22px;border-radius:16px}
+  .overview h2,.volume-panel h2 {margin:0 0 12px;font-size:19px}
+  .overview>div>strong {display:block;font-size:32px;letter-spacing:-1px}
+  .overview>div>span {display:block;color:#536176;margin:6px 0 20px}
+  .desktop-next {display:flex;align-items:center;justify-content:space-between;width:100%;gap:16px;padding:12px 0;text-align:left;background:none;border-bottom:1px solid #e0e5ee;border-radius:0}
+  .desktop-next span {overflow-wrap:anywhere}
+  .desktop-next small {white-space:nowrap}
+  .records-panel {grid-column:1/-1}
+  .volume-panel {margin:12px 0 20px}
+  .volume-chart {display:grid;grid-template-columns:repeat(8,1fr);align-items:end;gap:12px}
+  .volume-chart>div {display:grid;gap:6px;justify-items:center;font-size:14px}
+  .volume-chart i {background:#265cde;min-height:1px;width:min(64%,80px);border-radius:5px 5px 0 0}
+  .plan-weeks {grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px;margin:12px 0}
+  .plan-week {display:grid;gap:6px;font-size:14px;text-align:left;padding:12px;border:1px solid #dee4ee;border-radius:12px;background:white}
+  .plan-week[aria-pressed=true] {border-color:#265cde;background:#eff4ff;color:#1846b8}
+  .plan-week span {font-size:12px}
+  .program-week-tabs,.program-long-weeks {display:none}
+  .cal-shell [data-plan] {cursor:grab}
+  .cal-shell .drop-day {outline:2px solid #265cde;outline-offset:-3px;background:#e8efff}
+  .cal-shell .plan-copy {font-size:12px;padding:4px 8px;min-height:36px}
+  .cal-shell .cal-day-agenda .cal-entry-main {flex-basis:50%}
+  .preview-dock {position:sticky;transform:none;width:100%;margin-top:24px}
+  .workspace-nav .ui-icon {width:23px;height:23px}
+  #app[data-view="builder"] .workout-page.stack>* {min-width:0}
+}
+@media(min-width:1000px){
+  .agenda-toolbar {display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .agenda-toolbar .period-bar {display:grid;grid-template-columns: minmax(200px,auto) 44px 44px}
+  .agenda-toolbar .period-label strong {text-align:left}
+  .agenda-view-row {flex-direction:row-reverse}
+  .cal-shell .cal-legend {font-size:13px;gap:16px;margin-bottom:12px}
+  .cal-shell .cal-day-number {min-width:0}
+  .cal-shell .cal-entry-main {cursor:grab}
+  .cal-shell .cal-entry:not([data-plan]) .cal-entry-main {cursor:pointer}
+  .cal-shell .cal-entry-name {font-weight:650;font-size:14px}
+  .cal-shell .cal-entry[data-plan] {background:#f0f5ff}
+  .cal-shell .cal-entry {margin:4px 0}
+  .cal-shell .cal-week-day {align-content:start}
+  .cal-shell .cal-week-items {display:flex;flex-direction:column;justify-content:flex-start}
+  .cal-shell .cal-cell {min-width:0}
+  .cal-shell .cal-pill {max-width:100%}
+  .cal-shell .cal-more,.cal-shell .plan-copy {margin:0;font-size:12px;text-align:left}
+  .cal-shell .cal-week-items .cal-empty {font-size:12px;line-height:1.5;text-align:center;padding:12px 0}
+  .reference-today .reference-training {background:white;border:1px solid #e0e5ee;padding:22px}
+  .overview>div,.reference-today .reference-training,.reference-today .reference-coach {height:100%}
+  .reference-today .reference-training {display:flex;flex-direction:column;justify-content:space-between}
+  .reference-today .reference-training h2 {margin-top:16px}
 }

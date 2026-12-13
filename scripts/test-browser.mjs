@@ -22,7 +22,8 @@ try{
  ws.addEventListener('message',event=>{const m=JSON.parse(event.data);if(m.id&&pending.has(m.id)){const [resolve,reject,timer]=pending.get(m.id);pending.delete(m.id);clearTimeout(timer);m.error?reject(Error(m.error.message)):resolve(m.result)}});
  function cdp(method,params={}){return new Promise((resolve,reject)=>{const id=++seq;const timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout: '+method))},10000);pending.set(id,[resolve,reject,timer]);ws.send(JSON.stringify({id,method,params}))})}
  async function evaluate(expression){const result=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description||result.exceptionDetails.text);return result.result.value}
- const base='http://localhost:8000';
+ const testPort=process.env.FM_TEST_PORT||8000;
+ const base='http://localhost:'+testPort;
  await cdp('Page.enable');await cdp('Network.enable');
  await cdp('Page.navigate',{url:base+'/test/storage.browser.html'});
  const status=await wait(()=>evaluate("(()=>{const t=document.querySelector('#result')?.textContent;return t&&t!=='RUNNING'?t:null})()"),'IndexedDB browser integration');
@@ -109,10 +110,10 @@ try{
  await click('[data-action="cal-mode"][data-mode="week"]');
  await reviewLayout('Agenda week','.cal-week-list');
  // Wide-screen layout is verified in Chromium, then restore mobile metrics.
- for(const width of [1024,1280,1600]){
+ for(const width of [1024,1280,1366,1600]){
   await cdp('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
   const result=await evaluate("(()=>{const n=document.querySelector('#nav'),a=document.querySelector('#app'),w=document.querySelector('.cal-week-list'),r=n.getBoundingClientRect();return {width:innerWidth,sidebar:getComputedStyle(n).flexDirection,navWidth:r.width,contentLeft:a.getBoundingClientRect().left,columns:getComputedStyle(w).gridTemplateColumns.split(' ').length,days:w.children.length,overflow:document.documentElement.scrollWidth>innerWidth+1}})()");
-  assert.equal(result.sidebar,'column');assert.equal(result.navWidth,224);assert.ok(result.contentLeft>=224);assert.equal(result.columns,width>=1450?7:3);assert.equal(result.days,7);assert.equal(result.overflow,false);
+  assert.equal(result.sidebar,'column');assert.equal(result.navWidth,224);assert.ok(result.contentLeft>=224);assert.equal(result.columns,width>=1300?7:3);assert.equal(result.days,7);assert.equal(result.overflow,false);
  }
  console.log('PASS_DESKTOP_WEEK_SIDEBAR');
  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
@@ -215,14 +216,14 @@ try{
  assert.ok(await evaluate("!!document.querySelector('.cal-shell')"));
  console.log('PASS_AGENDA_ROUTES');
  await openSettings();
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.8-preview.1');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.8');
  await click('[data-action="update-check"]');
  assert.ok(await evaluate("document.querySelector('#update-message').textContent.includes('Geen internet')"));
  await cdp('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
  // Change served files in this disposable CI checkout only; restore in finally.
  originalApp=await readFile('src/app.mjs','utf8');originalSW=await readFile('sw.js','utf8');
- await writeFile('src/app.mjs',originalApp.replace('const APP_VERSION="0.20.0-dev.8-preview.1"','const APP_VERSION="0.20.0-dev.8-preview.2-test"'));
- await writeFile('sw.js',originalSW.replace('fitness-manager-shell-v40','fitness-manager-shell-v40-ci-update'));
+ await writeFile('src/app.mjs',originalApp.replace('const APP_VERSION="0.20.0-dev.8"','const APP_VERSION="0.20.0-dev.8-preview.2-test"'));
+ await writeFile('sw.js',originalSW.replace('fitness-manager-shell-v41','fitness-manager-shell-v41-ci-update'));
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-check]:not([disabled])')"),'update check ready');
  await click('[data-action="update-check"]');
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-apply]:not([disabled])')"),'new worker waiting');
@@ -639,7 +640,7 @@ try{
  await cdp('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
  const mockScript=`window.mockCoachCalls=[];window.fmCoach={status:async()=>({status:"connected",sharing:true}),models:async()=>[{slug:"test",displayName:"Synthetic"}],ask:async(model,prompt)=>{window.mockCoachCalls.push({model,prompt});return JSON.stringify({advice:"Voor een geschikte dag, pijnvrij en uitgerust.",workout:{name:"Coach synthetic workout",minutes:60,exercises:[{exerciseId:"squat-jump-benen",sets:3,reps:3,rest:120},{exerciseId:"goblet-squat-dumbbell-benen",sets:3,reps:6,rest:90}]}})}};`;
  const mockRegistration=await cdp('Page.addScriptToEvaluateOnNewDocument',{source:mockScript});
- await cdp('Page.navigate',{url:'http://127.0.0.1:8000/'});
+ await cdp('Page.navigate',{url:'http://127.0.0.1:'+testPort+'/'});
  await wait(()=>evaluate("!!document.querySelector('.today-shell') && !document.querySelector('#app').inert"),'mock coach isolated app');
  await click('[data-action="coach-open"]');
  await wait(()=>evaluate("document.querySelector('#coach-model')?.value==='test'&&!document.querySelector('[data-action=coach-native-ask]').disabled"),'mock model ready');
@@ -717,7 +718,7 @@ try{
  await click('[data-action="coach-open"]');
  await wait(()=>evaluate("document.querySelector('.coach-conversation')?.textContent.includes('Niet verbonden') && !document.querySelector('[data-action=coach-native-refresh]').disabled"),'private no AI remains usable');
  await openSettings();
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.8-preview.1');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.8');
  assert.ok(await evaluate("!document.querySelector('#update-message').textContent.includes('Desktopversie')"));
  // Update the disposable served build. One media file deliberately changes,
  // with its new hash, so unchanged images must be copied but that file fetched.
@@ -730,10 +731,10 @@ try{
  const oldHash=createHash('sha256').update(changedAsset.data).digest('hex'),newHash=createHash('sha256').update(changed).digest('hex');
  builtAssets.set(changedPath,{...changedAsset,data:changed});
  const worker=builtAssets.get('/app/sw.js'),appAsset=builtAssets.get('/app/src/app.mjs');
- const updatedWorker=worker.data.toString().replace('fitness-manager-shell-v40','fitness-manager-shell-v40-private-ci-update').replace(oldHash,newHash);
+ const updatedWorker=worker.data.toString().replace('fitness-manager-shell-v41','fitness-manager-shell-v41-private-ci-update').replace(oldHash,newHash);
  assert.ok(updatedWorker.includes(newHash));
  builtAssets.set('/app/sw.js',{...worker,data:Buffer.from(updatedWorker)});
- builtAssets.set('/app/src/app.mjs',{...appAsset,data:Buffer.from(appAsset.data.toString().replace('const APP_VERSION="0.20.0-dev.8-preview.1"','const APP_VERSION="0.20.0-dev.8-preview.1-private-test"'))});
+ builtAssets.set('/app/src/app.mjs',{...appAsset,data:Buffer.from(appAsset.data.toString().replace('const APP_VERSION="0.20.0-dev.8"','const APP_VERSION="0.20.0-dev.8-private-test"'))});
  await click('[data-action="update-check"]');
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-apply]:not([disabled])')"),'private worker update with media reuse',45000);
  assert.equal(mediaRequests-firstMediaCount,1,'only changed illustration downloaded');
@@ -742,7 +743,7 @@ try{
  await click('[data-action="update-apply"]');
  await wait(()=>evaluate("!!document.querySelector('.today-shell') && !document.querySelector('#app').inert"),'private update applied');
  await openSettings();
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.8-preview.1-private-test');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.8-private-test');
  await cdp('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
  await reloadOffline('private PWA offline reload');
  await openSettings();

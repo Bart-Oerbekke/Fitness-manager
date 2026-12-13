@@ -184,3 +184,7 @@ Replaces dark/orange visual direction with minimal white (#fafafa), gray (#efeff
 
 ## Desktop dev.8 preview
 Desktop-width screens from 1000px: fixed white sidebar, wide canvas, two-column Today and builder, larger month cells, week cards (seven columns at 1450px). Reuse all existing controls and semantic colors. iPhone and narrow-screen layout unchanged; wide touch devices use the workspace. No claim of visual approval; validate desktop sizes and focus before installation.
+
+## Dev.8
+
+Vanaf 1000 px staan de vijf routes links, ook bij bewerken. Vanaf 1300 px past de week op één rij. Planning ondersteunt slepen en een gelijkwaardige datumkiezer. Weekkaarten tonen de voortgang van een programma. Instellingen bevat koppelstatus, export en vergelijking. Een conflict blijft herkenbaar via tekst. Smalle schermen behouden de wit-blauwe navigatie en ‘Jouw dag’.

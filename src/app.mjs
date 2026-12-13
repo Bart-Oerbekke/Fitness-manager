@@ -1,3 +1,6 @@
+import {createSyncClient,exchange} from "./sync-client.mjs";
+import {equal,trainingOnly} from "./sync-data.mjs";
+let draggedEvent=null;
 import {footballCoachPrompt,parseFootballCoachReply,footballCoachWeek,footballCoachExercises,validDate,visibleEvents,programStatus,programStats,reconcileProgram,removeProgram,workoutDeletion,removeWorkout,deleteHistory,validateHistoryDraft,historyBlock,setTarget,validSetTargets,circuitMembers,duplicateBlock,muscleStats,liveRecords,todaySummary,unlinkPair,validSupersets,sessionExercise,canChangeExercise,changeSessionExercise,skipSessionExercise,moveSessionExercise,pairedPartner,restAfterSet,setLabel,validRpe,validRecovery,sportLoad,exerciseMetrics,calendarDisplayItems,removeSessionSet,weekSummary,moveItem,addExtraSet,extendRest,nextInput,copyWeekValues,orderedLibrary,monthShift,monthCells,calendarItems,dateAdd,weekday,repRange,validReps,validKg,copyField,confirmSet,occurrences,snapshot,priorSessions,weeklyMinutes,filterLibrary} from './core.mjs';
 import {library} from './library.mjs';
 import {createPrivateCoach} from './private-coach.mjs';
@@ -41,7 +44,7 @@ async function initStorage(){
   try{
     legacyRaw=localStorage.getItem(LEGACY_KEY);
     store=await openLocalStore({legacyRaw});db=store.state;queue=createSaveQueue(store,storageStatus);booted=true;
-    render();storageStatus();
+    render();storageStatus();startSync();
   }catch(e){storageError=e;loadError=true;$("app").innerHTML='<p class="empty">Lokale gegevens kunnen niet veilig worden geopend.</p>';storageStatus()}
 }
 
@@ -64,7 +67,7 @@ function rememberView(){
 let schemaTab="programs",workoutSearch="",historyDraft=null,historyReplace=-1,historyOrigin="history";
 let previewBack="schemas",previewProgram=null,trainingBack="today",historyBack="history",progressBack="progress";
 let page="today",selected=dateToday(),week=monday(selected),draft=null,programDraft=null,opened=null,activeCell=null,expanded=new Set(),libraryReturn=false,filters={q:"",m:"",e:""},editSession=null,detailId=null,selectedExercise=null;
-function save(){if(!queue||storageError||queue.status.failure)return false;queue.enqueue(db);return true}
+function save(){if(!queue||storageError||queue.status.failure)return false;queue.enqueue(db);if(store.sync){syncStatus("Lokaal opslaan · synchronisatie volgt");scheduleSync()}return true}
 let navigationAnimation=null;
 function go(p,restore=false,direction=restore?"back":"forward"){
  const root=$("app"),previous=root.dataset.viewKey;rememberView();page=p;activeCell=null;
@@ -99,13 +102,110 @@ function program(pid){return db.programs.find(p=>p.id===pid)}
 function eventTemplate(e){const w=workout(e.workoutId),p=program(e.programId);if(!w)return null;const overrides=p?.overrides?.[w.id]?.[e.week]||{};return {...w,exercises:w.exercises.map(x=>({...x,...overrides[x.id],...e.overrides?.[x.id]}))}}
 // Local inline line icons: no requests, fonts or dependencies.
 function uiIcon(name){const paths={clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l-3 3"/>',sparkles:'<path d="m10 3 2.5 6.5L19 12l-6.5 2.5L10 21l-2.5-6.5L1 12l6.5-2.5L10 3zM19 3v4m-2-2h4"/>',coach:'<path d="M20 11.5a8 8 0 0 1-8 8c-1.5 0-3-.4-4.2-1.1L3 20l1.5-4.5A8 8 0 1 1 20 11.5z"/>',dumbbell:'<path d="M8 12h8M3 9v6m18-6v6"/><rect x="5" y="6" width="3" height="12" rx="1"/><rect x="16" y="6" width="3" height="12" rx="1"/>',filter:'<path d="M4 7h16M7 12h10m-7 5h4"/><circle cx="8" cy="7" r="1.5" fill="currentColor"/><circle cx="15" cy="12" r="1.5" fill="currentColor"/>',today:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',agenda:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h2m4 0h2m-8 4h2m4 0h2"/>',schemas:'<rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M9 11h6m-6 4h6m-6 3h4"/>',progress:'<path d="m3 17 6-6 4 4 8-9m-6 0h6v6"/>',settings:'<path d="M10 3h4l.6 2.6 1.6.9 2.6-.8 2 3.5-2 1.8v2l2 1.8-2 3.5-2.6-.8-1.6.9L14 21h-4l-.6-2.6-1.6-.9-2.6.8-2-3.5 2-1.8v-2l-2-1.8 2-3.5 2.6.8 1.6-.9z"/><circle cx="12" cy="12" r="3"/>',library:'<path d="M4 4h4v16H4zM11 4h4v16h-4zM18 5l3-1 4 15-3 1z" transform="translate(0 0) scale(.9)"/>',chevron:'<path d="m9 18 6-6-6-6"/>',play:'<circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/>',back:'<path d="m15 18-6-6 6-6"/>',more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',close:'<path d="m6 6 12 12M18 6 6 18"/>',minus:'<path d="M5 12h14"/>',edit:'<path d="m15 5 4 4M4 20l4-1 12-12-4-4L4 15z"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>',archive:'<rect x="3" y="3" width="18" height="5" rx="1"/><path d="M5 8v12h14V8m-10 4h6"/>',trash:'<path d="M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>',history:'<path d="M3 12a9 9 0 1 0 3-7M3 4v8h8m1-5v5l4 2"/>',check:'<path d="m5 12 4 4L19 6"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.2"/>',up:'<path d="m6 14 6-6 6 6"/>',down:'<path d="m6 10 6 6 6-6"/>',restore:'<path d="M4 4v6h6M4 10a8 8 0 1 1 2 8"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',upload:'<path d="M12 16V4m-5 5 5-5 5 5M4 16v5h16v-5"/>',plus:'<path d="M12 5v14M5 12h14"/>',fitness:'<path d="m6 6 12 12M4 9l5-5M2 7l5-5m8 18 5-5m-3 7 5-5"/>',football:'<circle cx="12" cy="12" r="9"/><path d="m12 7 5 4-2 5H9l-2-5zM12 3v4m9 5-4-1m0 8-2-3m-8 3 2-3m-6-4 4-1"/>',match:'<path d="M8 21h8m-4-5v5M7 4h10v5a5 5 0 0 1-10 0zm0 1H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4"/>',other:'<path d="M3 12h4l3-7 4 14 3-7h4"/>'};return '<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(paths[name]||paths.other)+'</svg>'}
-function render(){const root=$("app"),sameView=root.dataset.view===page,previousScroll=window.scrollY,accessory=$("accessory"),moreOpen=sameView&&root.querySelector(".reference-more")?.open;if(root.contains(accessory)){accessory.hidden=true;document.body.append(accessory)}activeCell=null;const views={coach:coachView,exerciseDetail,historyEditor,today,agenda,schemas,programView,builder,libraryView,preview,training,history,historyDetail,progress,exerciseProgress,settings};$("app").dataset.view=page;$("app").innerHTML=(loadError?'<p class="notice">Opslagfout: alleen bekijken; exporteer bestaande gegevens voordat je opslag wist.</p>':'')+views[page]();if(moreOpen&&root.querySelector(".reference-more"))root.querySelector(".reference-more").open=true;const nav=[["today","Vandaag"],["agenda","Planning"],["schemas","Training"],["progress","Progressie"],["coach","Coach"]],activeTab=page==="settings"?settingsBack:page==="coach"?"coach":page==="programView"||page==="libraryView"||page==="exerciseDetail"?"schemas":page==="history"?"progress":page==="historyDetail"?(historyBack==="today"||historyBack==="agenda"?historyBack:historyBack==="programView"?"schemas":historyBack==="exerciseProgress"&&["libraryView","exerciseDetail"].includes(progressBack)?"schemas":"progress"):page==="exerciseProgress"?(["libraryView","exerciseDetail"].includes(progressBack)?"schemas":"progress"):page;$("nav").className=["coach","today","agenda","schemas","programView","libraryView","exerciseDetail","history","historyDetail","progress","exerciseProgress","settings"].includes(page)&&!libraryReturn?"navvisible":"";if($("nav").dataset.tab!==activeTab){$("nav").dataset.tab=activeTab;$("nav").innerHTML=nav.map(([p,n])=>b(uiIcon(p==="schemas"?"dumbbell":p)+'<span>'+n+'</span>',p==="coach"?"coach-open":"nav",activeTab===p?"active":"",'data-page="'+p+'" '+(activeTab===p?'aria-current="page"':""))).join("")}root.dataset.viewKey=viewKey(page);updateAccessory();syncTicker();if(sameView&&Math.abs(window.scrollY-previousScroll)>1)window.scrollTo(0,previousScroll)}
+function render(){const root=$("app"),sameView=root.dataset.view===page,previousScroll=window.scrollY,accessory=$("accessory"),moreOpen=sameView&&root.querySelector(".reference-more")?.open;if(root.contains(accessory)){accessory.hidden=true;document.body.append(accessory)}activeCell=null;const views={coach:coachView,exerciseDetail,historyEditor,today,agenda,schemas,programView,builder,libraryView,preview,training,history,historyDetail,progress,exerciseProgress,settings};$("app").dataset.view=page;$("app").innerHTML=(loadError?'<p class="notice">Opslagfout: alleen bekijken; exporteer bestaande gegevens voordat je opslag wist.</p>':'')+views[page]();if(moreOpen&&root.querySelector(".reference-more"))root.querySelector(".reference-more").open=true;const nav=[["today","Vandaag"],["agenda","Planning"],["schemas","Training"],["progress","Progressie"],["coach","Coach"]],activeTab=page==="settings"?settingsBack:page==="coach"?"coach":page==="programView"||page==="libraryView"||page==="exerciseDetail"?"schemas":page==="history"?"progress":page==="historyDetail"?(historyBack==="today"||historyBack==="agenda"?historyBack:historyBack==="programView"?"schemas":historyBack==="exerciseProgress"&&["libraryView","exerciseDetail"].includes(progressBack)?"schemas":"progress"):page==="exerciseProgress"?(["libraryView","exerciseDetail"].includes(progressBack)?"schemas":"progress"):page;$("nav").className=["coach","today","agenda","schemas","programView","libraryView","exerciseDetail","history","historyDetail","progress","exerciseProgress","settings"].includes(page)&&!libraryReturn?"navvisible":"workspace-nav";if($("nav").dataset.tab!==activeTab){$("nav").dataset.tab=activeTab;$("nav").innerHTML=nav.map(([p,n])=>b(uiIcon(p==="schemas"?"dumbbell":p)+'<span>'+n+'</span>',p==="coach"?"coach-open":"nav",activeTab===p?"active":"",'data-page="'+p+'" '+(activeTab===p?'aria-current="page"':""))).join("")}root.dataset.viewKey=viewKey(page);updateAccessory();syncTicker();if(sameView&&Math.abs(window.scrollY-previousScroll)>1)window.scrollTo(0,previousScroll)}
 function calendarStats(){const s=weekSummary(visibleEvents(db,dateToday()),db.history,db.workouts,week),n=Object.values(s).reduce((a,x)=>a+x.actualMinutes,0),p=Object.values(s).reduce((a,x)=>a+x.plannedMinutes,0),u=Object.values(s).reduce((a,x)=>a+x.unknownDuration,0);return '<section class="week-stats"><div class="row between"><strong>Weekoverzicht</strong><small>'+h(dateLabel(week,{day:"numeric",month:"short"}))+" – "+h(dateLabel(dateAdd(week,6),{day:"numeric",month:"short"}))+'</small></div><div class="week-stats-grid">'+Object.entries(types).map(([k,label])=>{const t=s[k]||{planned:0,completed:0};return '<div class="'+k+'"><i></i><small>'+h(k==="football"?"Training":k==="match"?"Wedstrijd":k==="other"?"Overig":label)+'</small><strong>'+(t.planned+t.completed)+'</strong></div>'}).join("")+'</div><div class="row between"><small>Gedaan · '+n+' min</small><small>Nog gepland · '+p+' min'+(u?" + "+u+" zonder duur":"")+'</small></div></section>'}
 function calendarList(d){return calendarDisplayItems(visibleEvents(db,dateToday()),db.history,db.workouts,d,db.active)}
 function dateLabel(d,options){return new Date(d+"T12:00:00").toLocaleDateString("nl-NL",options)}
-function calendarEntry(item){const name=h(item.name),type=h(types[item.type]||"Sport"),meta=[item.time,!item.reference&&item.minutes?item.minutes+" min":"",item.reference?"Uitgevoerd op "+fmt(item.actualDate):item.done?"Voltooid":item.active?"Bezig":""].filter(Boolean).join(" · ");return '<div class="cal-entry '+h(item.type)+'"><button type="button" class="cal-entry-main" data-action="'+(item.done?"history-open":item.active?"resume":"event-open")+'" data-id="'+h(item.id)+'"><span class="cal-entry-name">'+name+'</span><span class="cal-entry-meta">'+type+(meta?' · '+h(meta):'')+'</span></button>'+(item.done?'<span class="cal-done" aria-label="Voltooid">'+uiIcon("check")+'</span>':item.active?'<span class="cal-done" aria-label="Bezig">'+uiIcon("chevron")+'</span>':b(item.type==="fitness"?"Verplaats":uiIcon("more"),"event-move","cal-more",'data-id="'+h(item.id)+'" aria-label="'+(item.type==="fitness"?"Verplaats ":"Bewerk ")+name+'"'))+'</div>'}
-function calendarDay(d,items){const current=d===dateToday(),active=d===selected,weekdayLabel=dateLabel(d,{weekday:"short"});return '<section class="cal-week-day '+(active?"is-selected":"")+'"><button class="cal-day-number" data-action="cal-select" data-date="'+d+'" aria-label="'+h(dateLabel(d,{weekday:"long",day:"numeric",month:"long"}))+'" aria-pressed="'+active+'" '+(current?'aria-current="date"':'')+'><small>'+h(weekdayLabel)+'</small><span>'+Number(d.slice(-2))+'</span></button><div class="cal-week-items">'+(items.length?items.map(calendarEntry).join(""):'<span class="cal-empty">Geen activiteiten</span>')+'</div>'+b(uiIcon("plus"),"cal-add-day","cal-day-add",'data-date="'+d+'" aria-label="Activiteit toevoegen op '+h(fmt(d))+'"')+'</section>'}
-function monthGrid(){const days=monthCells(selected),month=selected.slice(0,7);return '<div class="cal-grid" aria-label="Maandkalender">'+["Ma","Di","Wo","Do","Vr","Za","Zo"].map(d=>'<div class="cal-weekday">'+d+'</div>').join("")+days.map(d=>{const items=calendarList(d),active=d===selected,current=d===dateToday();return '<button class="cal-cell '+(d.slice(0,7)!==month?"outside ":"")+(active?"is-selected ":"")+(current?"is-today":"")+'" data-action="cal-select" data-date="'+d+'" aria-pressed="'+active+'" '+(current?'aria-current="date"':'')+' aria-label="'+h(dateLabel(d,{weekday:"long",day:"numeric",month:"long"})+", "+items.length+" activiteiten")+'"><span class="cal-date">'+Number(d.slice(-2))+'</span>'+items.slice(0,2).map(x=>'<span class="cal-pill '+h(x.type)+'" title="'+h(x.name)+'">'+(x.done?"✓ ":x.active?"› ":"")+h(x.type==="football"?"Training":x.type==="match"?"Wedstrijd":x.name)+'</span>').join("")+(items.length>2?'<span class="cal-overflow">+'+(items.length-2)+'</span>':'')+'</button>'}).join("")+'</div>'}
+const desktopWidth=matchMedia("(min-width: 1000px)");
+function movable(e){
+ return e && db.active?.eventId!==e.id && !db.history.some(h=>h.eventId===e.id);
+}
+function dragAttributes(item){
+ if(item.done||item.active||page!=="agenda")return "";
+ return ' data-plan="'+h(item.id)+'" draggable="'+desktopWidth.matches+'"';
+}
+function movePlan(e,date){
+ if(!movable(e)||!validDate(date))return;
+ if(date!==e.date && e.type==="fitness"&&!confirm("Training verplaatsen van "+fmt(e.date)+" naar "+fmt(date)+"?"))return;
+ e.date=date;
+ if(page==="agenda"){selected=date;week=monday(date)}
+ return true;
+}
+function clearDrop(){
+ document.querySelector(".drop-day")?.classList.remove("drop-day");
+}
+function dropTarget(ev){
+ if(page!=="agenda"||!draggedEvent||syncSaving||storageError||queue.status.failure)return;
+ const day=ev.target.closest("[data-drop-date]");
+ if(day && day.dataset.dropDate!==draggedEvent.date){
+  ev.preventDefault();
+  return day;
+ }
+}
+document.addEventListener("dragstart",ev=>{
+ const plan=ev.target.closest("[data-plan]");
+ if(!desktopWidth.matches||!plan||page!=="agenda")return;
+ const e=event(plan.dataset.plan);
+ if(!movable(e)){ev.preventDefault();return}
+ draggedEvent=e;
+ ev.dataTransfer.setData("text/plain",e.id);
+ ev.dataTransfer.effectAllowed="move";
+});
+document.addEventListener("dragover",ev=>{
+ const day=dropTarget(ev);
+ if(!day?.classList.contains("drop-day"))clearDrop();
+ day?.classList.add("drop-day");
+});
+document.addEventListener("dragend",()=>{draggedEvent=null;clearDrop()});
+document.addEventListener("drop",ev=>{
+ const day=dropTarget(ev),e=draggedEvent;
+ clearDrop();
+ draggedEvent=null;
+ if(day&&event(e.id)===e&&movePlan(e,day.dataset.dropDate)){
+  save();render();
+  document.querySelector('[data-action="cal-select"][data-date="'+e.date+'"]')?.focus();
+ }
+});
+function duplicatePlan(e){
+ if(!movable(e))return;
+ showDialog("Activiteit dupliceren",fieldPair(field("Datum","date",dateAdd(e.date,7),"date","required"),field("Tijd","time",e.time||"","time"))+
+  '<p class="form-hint">De kopie is een losse activiteit.</p>',form=>{
+   const date=form.get("date");
+   if(!validDate(date))return;
+   const clone=copy(e);
+   if(e.programId)clone.overrides={...program(e.programId)?.overrides?.[e.workoutId]?.[e.week],...clone.overrides};
+   delete clone.programId;delete clone.week;delete clone.series;
+   db.events.push({...clone,id:id(),date,time:form.get("time")});
+   selected=date;week=monday(date);save();render();
+  });
+}
+function programOverview(p,events){
+ if(!desktopWidth.matches)return "";
+ const buttons=Array.from({length:programMaxWeek(p,events)},(_,i)=>{
+  const rows=events.filter(e=>e.week===i+1);
+  const completed=rows.filter(e=>db.history.some(x=>x.eventId===e.id)).length;
+  return b('<strong>Week '+(i+1)+'</strong><small>'+h(fmt(dateAdd(p.start,7*i)))+'</small><span>'+completed+' / '+rows.length+' gedaan</span>',
+   "program-week-select","plan-week",'data-n="'+(i+1)+'" aria-pressed="'+(programWeek===i+1)+'"');
+ });
+ return '<div class="desktop-only plan-weeks" role="group" aria-label="Alle programmaweken">'+buttons.join("")+'</div>';
+}
+function desktopSummary(date){
+ if(!desktopWidth.matches)return "";
+ const start=monday(date);
+ const days=Array.from({length:7},(_,i)=>dateAdd(start,i));
+ const actual=db.history.filter(x=>days.includes(x.date));
+ const upcoming=visibleEvents(db,date).filter(e=>e.date>=date&&movable(e)).sort((a,b)=>a.date.localeCompare(b.date)||(a.time||"").localeCompare(b.time||""));
+ const list=upcoming.slice(0,4).map(e=>b('<span>'+h(workout(e.workoutId)?.name||e.name)+'</span><small>'+h(fmt(e.date))+" "+h(e.time)+'</small>',"event-open","desktop-next",'data-id="'+h(e.id)+'"')).join("");
+ return '<section class="desktop-only overview"><div><h2>Sporttijd deze week</h2><strong>'+actual.reduce((n,x)=>n+x.minutes,0)+' min</strong><span>'+actual.length+' afgerond · '+upcoming.filter(e=>days.includes(e.date)).length+' gepland</span>'+
+ b("Workout maken","workout-new","primary")+b("Programma maken","program-new","quiet")+'</div><div><h2>Binnenkort</h2>'+
+ (list||'<p class="muted">Geen volgende activiteit.</p>')+b("Planning openen","nav","quiet",'data-page="agenda"')+'</div></section>';
+}
+function weekChart(){
+ if(!desktopWidth.matches)return "";
+ const rows=Array.from({length:8},(_,i)=>{
+  const start=dateAdd(monday(dateToday()),(i-7)*7);
+  const sessions=db.history.filter(x=>x.date>=start&&x.date<=dateAdd(start,6));
+  const minutes=sessions.reduce((sum,x)=>sum+x.minutes,0);
+  return {start,minutes};
+ });
+ const max=Math.max(1,...rows.map(x=>x.minutes));
+ return '<section class="desktop-only volume-panel"><h2>Sporttijd per week</h2><div class="volume-chart">'+rows.map(({start,minutes})=>
+  '<div><strong>'+minutes+' min</strong><i style="height:'+Math.round(minutes/max*105)+'px"></i><small>'+h(dateLabel(start,{day:"numeric",month:"short"}))+'</small></div>').join("")+'</div></section>';
+}
+
+function calendarEntry(item){const name=h(item.name),type=h(types[item.type]||"Sport"),meta=[item.time,!item.reference&&item.minutes?item.minutes+" min":"",item.reference?"Uitgevoerd op "+fmt(item.actualDate):item.done?"Voltooid":item.active?"Bezig":""].filter(Boolean).join(" · ");return '<div class="cal-entry '+h(item.type)+'"'+dragAttributes(item)+'><button type="button" class="cal-entry-main" data-action="'+(item.done?"history-open":item.active?"resume":"event-open")+'" data-id="'+h(item.id)+'"><span class="cal-entry-name">'+name+'</span><span class="cal-entry-meta">'+type+(meta?' · '+h(meta):'')+'</span></button>'+(item.done?'<span class="cal-done" aria-label="Voltooid">'+uiIcon("check")+'</span>':item.active?'<span class="cal-done" aria-label="Bezig">'+uiIcon("chevron")+'</span>':b(item.type==="fitness"?"Verplaats":uiIcon("more"),"event-move","cal-more",'data-id="'+h(item.id)+'" aria-label="'+(item.type==="fitness"?"Verplaats ":"Bewerk ")+name+'"')+(page==="agenda"?b("Dupliceren","event-copy","desktop-only quiet plan-copy",'data-id="'+h(item.id)+'" aria-label="Dupliceer '+name+'"'):""))+'</div>'}
+function calendarDay(d,items){const current=d===dateToday(),active=d===selected,weekdayLabel=dateLabel(d,{weekday:"short"});return '<section data-drop-date="'+d+'" class="cal-week-day '+(active?"is-selected":"")+'"><button class="cal-day-number" data-action="cal-select" data-date="'+d+'" aria-label="'+h(dateLabel(d,{weekday:"long",day:"numeric",month:"long"}))+'" aria-pressed="'+active+'" '+(current?'aria-current="date"':'')+'><small>'+h(weekdayLabel)+'</small><span>'+Number(d.slice(-2))+'</span></button><div class="cal-week-items">'+(items.length?items.map(calendarEntry).join(""):'<span class="cal-empty">Geen activiteiten</span>')+'</div>'+b(uiIcon("plus"),"cal-add-day","cal-day-add",'data-date="'+d+'" aria-label="Activiteit toevoegen op '+h(fmt(d))+'"')+'</section>'}
+function monthGrid(){const days=monthCells(selected),month=selected.slice(0,7);return '<div class="cal-grid" aria-label="Maandkalender">'+["Ma","Di","Wo","Do","Vr","Za","Zo"].map(d=>'<div class="cal-weekday">'+d+'</div>').join("")+days.map(d=>{const items=calendarList(d),active=d===selected,current=d===dateToday();return '<button data-drop-date="'+d+'" class="cal-cell '+(d.slice(0,7)!==month?"outside ":"")+(active?"is-selected ":"")+(current?"is-today":"")+'" data-action="cal-select" data-date="'+d+'" aria-pressed="'+active+'" '+(current?'aria-current="date"':'')+' aria-label="'+h(dateLabel(d,{weekday:"long",day:"numeric",month:"long"})+", "+items.length+" activiteiten")+'"><span class="cal-date">'+Number(d.slice(-2))+'</span>'+items.slice(0,2).map(x=>'<span class="cal-pill '+h(x.type)+'"'+dragAttributes(x)+' title="'+h(x.name)+'">'+(x.done?"✓ ":x.active?"› ":"")+h(x.type==="football"?"Training":x.type==="match"?"Wedstrijd":x.name)+'</span>').join("")+(items.length>2?'<span class="cal-overflow">+'+(items.length-2)+'</span>':'')+'</button>'}).join("")+'</div>'}
 function quickStartCard(nextEvent){
   if(db.active||nextEvent?.type==="fitness"&&eventTemplate(nextEvent)?.exercises.length)return "";
   const date=dateToday(), completed=new Set(db.history.map(s=>s.eventId));
@@ -277,10 +377,10 @@ function today(){const date=dateToday(),s=todaySummary(visibleEvents(db,date),db
  const trainingNote=nextEvent?.type==="fitness"?(following?"Houd rekening met je voetbaltraining van "+dateLabel(dateAdd(nextDate,1),{weekday:"long"})+".":"Beoordeel je herstel voordat je start."):"";
  const count=activeSetSummary(db.active);
  const hero=db.active?'<section class="dashboard-next today-hero reference-training"><small class="reference-eyebrow">Actieve training</small><h2>'+h(db.active.name)+'</h2><p class="reference-meta">'+count.done+' van '+count.total+' sets voltooid</p>'+b("Training hervatten","resume","primary full")+'</section>':
- nextEvent?'<section class="dashboard-next today-hero reference-training"><small class="reference-eyebrow">'+(nextEvent.type==="fitness"?"Geplande training":"Geplande activiteit")+'</small><h2>'+h(template?.name||nextEvent.name||types[nextEvent.type])+'</h2><div class="reference-meta"><span>'+uiIcon("clock")+h(nextEvent.minutes?nextEvent.minutes+" minuten":"Duur niet gepland")+'</span>'+(template?'<span>'+template.exercises.length+' oefeningen</span>':nextEvent.time?'<span>'+h(nextEvent.time)+'</span>':"")+'</div><div class="reference-training-note">'+h(nextDate===date?trainingNote||"Vandaag op je planning":dateLabel(nextDate,{weekday:"long",day:"numeric",month:"long"})+(trainingNote?" · "+trainingNote:""))+'</div>'+b(nextEvent.type==="fitness"?(template?.exercises.length?"Start training":"Training bekijken"):"Activiteit bekijken",template?.exercises.length?"today-start-event":"event-open","primary full",'data-id="'+h(nextEvent.id)+'"')+'</section>':
+ nextEvent?'<section class="dashboard-next today-hero reference-training"><small class="reference-eyebrow">'+(nextEvent.type==="fitness"?"Geplande training":"Geplande activiteit")+'</small><h2>'+h(template?.name||nextEvent.name||types[nextEvent.type])+'</h2><div class="reference-meta"><span>'+uiIcon("clock")+h(nextEvent.minutes?nextEvent.minutes+" minuten":"Duur niet gepland")+'</span>'+(template?'<span>'+template.exercises.length+(template.exercises.length===1?" oefening":" oefeningen")+"</span>":nextEvent.time?'<span>'+h(nextEvent.time)+'</span>':"")+'</div><div class="reference-training-note">'+h(nextDate===date?trainingNote||"Vandaag op je planning":dateLabel(nextDate,{weekday:"long",day:"numeric",month:"long"})+(trainingNote?" · "+trainingNote:""))+'</div>'+b(nextEvent.type==="fitness"?(template?.exercises.length?"Start training":"Training bekijken"):"Activiteit bekijken",template?.exercises.length?"today-start-event":"event-open","primary full",'data-id="'+h(nextEvent.id)+'"')+'</section>':
  '<section class="today-empty reference-training"><small class="reference-eyebrow">Planning</small><h2>Geen training gepland</h2><p>Plan een training of kies een workout.</p>'+b("Activiteit plannen","agenda-add","primary full")+'</section>';
  const recovery='<section class="today-tile"><div class="row between"><h3>Herstel vandaag</h3>'+b(r?"Bewerken":"Invullen","recovery","quiet today-link")+'</div>'+(r?'<div class="today-recovery-grid">'+[["Slaap",r.sleep],["Energie",r.energy],["Spierpijn",r.soreness]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'/5</strong></div>').join("")+'</div>':'<small>Nog niet ingevuld.</small>')+'</section>';
- return '<section class="today-shell reference-today"><header class="day-header reference-heading"><div><small>'+h(dateLabel(date,{weekday:"long",day:"numeric",month:"long"}))+'</small><h1 tabindex="-1">Vandaag</h1></div></header><div class="dashboard">'+hero+todayWeekStrip(date)+'<section class="today-tile coach-tile reference-coach"><h3>'+uiIcon("sparkles")+' Personal Trainer</h3><p>'+h(tomorrow?"Je hebt morgen voetbaltraining. Wil je de belasting van vandaag hierop afstemmen?":plan.days[0].reason)+'</p>'+b("Bekijk trainingsadvies","coach-open","quiet reference-advice")+'</section><details class="reference-more"><summary>Meer vandaag</summary>'+recovery+quickStartCard(nextEvent)+(otherItems.length?'<div class="today-list"><h3>Vandaag op je planning</h3>'+otherItems.map(x=>'<div class="today-activity '+h(x.type)+'">'+uiIcon(x.type)+calendarEntry(x)+'</div>').join("")+'</div>':"")+'<section class="today-tile"><div class="row between"><h3>Deze week</h3>'+b("Progressie "+uiIcon("chevron"),"nav","quiet today-link",'data-page="progress"')+'</div><strong class="today-total">'+Math.floor(total/60)+'u '+String(total%60).padStart(2,"0")+'m</strong><div class="today-bar" role="img" aria-label="'+h("Sporttijd per sport: "+Object.entries(minutes).map(([k,m])=>types[k]+" "+m+" minuten").join(", "))+'">'+Object.entries(minutes).filter(([,m])=>m>0).map(([k,m])=>'<span class="'+k+'" style="flex:'+m+'"></span>').join("")+'</div><small>'+actual.length+' activiteiten voltooid</small>'+(total?'<div class="today-sport-legend">'+Object.entries(minutes).filter(([,m])=>m>0).map(([k,m])=>'<span>'+h(types[k])+' · '+m+' min</span>').join("")+'</div>':"")+'</section>'+ (s.active.length?'<section class="today-tile"><div class="row between"><h3>Actieve programma’s</h3><small>'+s.active.length+'</small></div>'+s.active.map(p=>'<div class="dashboard-program">'+b('<div class="row between"><strong>'+h(p.name)+'</strong><small>Week '+p.week+'/'+p.weeks+'</small></div><div class="progress"><i style="width:'+(p.week/p.weeks*100)+'%"></i></div>',"program-open","link",'data-id="'+h(p.id)+'"')+'</div>').join("")+'</section>':"")+'</details></div></section>';
+ return '<section class="today-shell reference-today"><header class="day-header reference-heading"><div><small>'+h(dateLabel(date,{weekday:"long",day:"numeric",month:"long"}))+'</small><h1 tabindex="-1">Jouw dag</h1></div></header><div class="dashboard">'+hero+todayWeekStrip(date)+'<section class="today-tile coach-tile reference-coach"><h3>'+uiIcon("sparkles")+' Personal Trainer</h3><p>'+h(tomorrow?"Je hebt morgen voetbaltraining. Wil je de belasting van vandaag hierop afstemmen?":plan.days[0].reason)+'</p>'+b("Bekijk trainingsadvies","coach-open","quiet reference-advice")+'</section><details class="reference-more"><summary>Meer vandaag</summary>'+recovery+quickStartCard(nextEvent)+(otherItems.length?'<div class="today-list"><h3>Vandaag op je planning</h3>'+otherItems.map(x=>'<div class="today-activity '+h(x.type)+'">'+uiIcon(x.type)+calendarEntry(x)+'</div>').join("")+'</div>':"")+'<section class="today-tile"><div class="row between"><h3>Deze week</h3>'+b("Progressie "+uiIcon("chevron"),"nav","quiet today-link",'data-page="progress"')+'</div><strong class="today-total">'+Math.floor(total/60)+'u '+String(total%60).padStart(2,"0")+'m</strong><div class="today-bar" role="img" aria-label="'+h("Sporttijd per sport: "+Object.entries(minutes).map(([k,m])=>types[k]+" "+m+" minuten").join(", "))+'">'+Object.entries(minutes).filter(([,m])=>m>0).map(([k,m])=>'<span class="'+k+'" style="flex:'+m+'"></span>').join("")+'</div><small>'+actual.length+' activiteiten voltooid</small>'+(total?'<div class="today-sport-legend">'+Object.entries(minutes).filter(([,m])=>m>0).map(([k,m])=>'<span>'+h(types[k])+' · '+m+' min</span>').join("")+'</div>':"")+'</section>'+ (s.active.length?'<section class="today-tile"><div class="row between"><h3>Actieve programma’s</h3><small>'+s.active.length+'</small></div>'+s.active.map(p=>'<div class="dashboard-program">'+b('<div class="row between"><strong>'+h(p.name)+'</strong><small>Week '+p.week+'/'+p.weeks+'</small></div><div class="progress"><i style="width:'+(p.week/p.weeks*100)+'%"></i></div>',"program-open","link",'data-id="'+h(p.id)+'"')+'</div>').join("")+'</section>':"")+'</details></div>'+desktopSummary(date)+'</section>';
 }
 function agenda(){week=monday(selected);const month=calendarMode==="month",title=month?dateLabel(selected,{month:"long",year:"numeric"}):dateLabel(week,{day:"numeric",month:"short"})+" – "+dateLabel(dateAdd(week,6),{day:"numeric",month:"short",year:"numeric"}),items=calendarList(selected);
 return '<div class="cal-shell"><header class="agenda-toolbar" aria-label="Agendaperiode">'+periodBar("cal-step",month?title:"Week "+weekNumber(week),month?"":title)+'<div class="agenda-view-row"><div class="cal-switch" role="group" aria-label="Kalenderweergave">'+["month","week"].map(m=>b('<span>'+(m==="month"?"Maand":"Week")+'</span>',"cal-mode",m===calendarMode?"on":"",'data-mode="'+m+'" aria-pressed="'+(m===calendarMode)+'"')).join("")+'</div>'+(selected!==dateToday()?b("Naar vandaag","cal-today","quiet agenda-reset"):"")+'</div></header><div class="cal-legend">'+Object.entries(types).map(([k,v])=>'<span><i class="'+k+'"></i>'+h(k==="football"?"Training":k==="match"?"Wedstrijd":k==="other"?"Overig":v)+'</span>').join("")+'</div>'+(db.active?'<div class="cal-resume">'+b(h(db.active.name)+" · Hervatten ›","resume","link")+'</div>':"")+(month?monthGrid()+'<div class="cal-agenda-head"><div><h2>'+h(dateLabel(selected,{weekday:"long",day:"numeric",month:"long"}))+'</h2></div>'+b(uiIcon("plus"),"cal-add","cal-day-add",'aria-label="Activiteit op geselecteerde dag toevoegen"')+'</div><div class="cal-day-agenda">'+(items.length?items.map(calendarEntry).join(""):'<p class="cal-empty">Geen activiteiten gepland.</p>')+'</div>':'<div class="cal-week-list">'+Array.from({length:7},(_,i)=>{const d=dateAdd(week,i);return calendarDay(d,calendarList(d))}).join("")+'</div>')+calendarStats()+'</div>'}
@@ -311,7 +411,7 @@ function programSchedule(p,events=db.events.filter(e=>e.programId===p.id)){
  const max=programMaxWeek(p,events),start=dateAdd(p.start,(programWeek-1)*7),visible=new Set(visibleEvents(db,dateToday()).map(e=>e.id));
  const weekEvents=events.filter(e=>(Number(e.week)||1)===programWeek).sort((a,b)=>a.date.localeCompare(b.date)||(a.time||"").localeCompare(b.time||""));
  const selector=max<=6?'<div class="program-week-tabs" role="group" aria-label="Week kiezen">'+Array.from({length:max},(_,i)=>b("Week "+(i+1),"program-week-select","program-week-chip "+(i+1===programWeek?"on":""),'data-n="'+(i+1)+'" aria-pressed="'+(i+1===programWeek)+'"')).join("")+'</div>':'<div class="program-long-weeks">'+b(uiIcon("back"),"program-week","quiet icon-btn",'data-n="-1" aria-label="Vorige week" '+(programWeek<=1?"disabled":""))+'<select id="program-week-picker" aria-label="Week kiezen">'+Array.from({length:max},(_,i)=>'<option value="'+(i+1)+'" '+(i+1===programWeek?"selected":"")+'>Week '+(i+1)+' van '+max+'</option>').join("")+'</select>'+b(uiIcon("chevron"),"program-week","quiet icon-btn",'data-n="1" aria-label="Volgende week" '+(programWeek>=max?"disabled":""))+'</div>';
- return '<section class="program-schedule" data-week="'+programWeek+'"><h2>Planning</h2>'+selector+'<p class="program-week-range" aria-live="polite">'+h(weekRange(start))+'</p><div class="program-timeline">'+(weekEvents.length?weekEvents.map(e=>programTimelineRow(e,visible.has(e.id))).join(""):'<p class="empty">Geen trainingen gepland in deze week.</p>')+'</div></section>';
+ return '<section class="program-schedule" data-week="'+programWeek+'"><h2>Planning</h2>'+programOverview(p,events)+selector+'<p class="program-week-range" aria-live="polite">'+h(weekRange(start))+'</p><div class="program-timeline">'+(weekEvents.length?weekEvents.map(e=>programTimelineRow(e,visible.has(e.id))).join(""):'<p class="empty">Geen trainingen gepland in deze week.</p>')+'</div></section>';
 }
 function changeProgramWeek(index,focusAction=null,focusValue=null){
  const p=program(opened);if(page!=="programView"||!p||!Number.isInteger(index)||index<1||index>programMaxWeek(p)||index===programWeek)return false;
@@ -520,7 +620,7 @@ function progress(){
    const variants=exerciseMetrics(sessions,eid);if(!variants.length)return "";const v=variants[0];
    return b('<span class="record-name"><strong>'+h(v.name)+'</strong>'+(variants.length>1?'<small>'+variants.length+' varianten</small>':"")+'</span><strong class="record-value">'+h(v.bodyweight?amount(v.maxReps)+" reps":amount(v.maxWeight)+" kg")+'</strong>'+uiIcon("chevron"),"progress-open","progress-list-row",'data-id="'+h(eid)+'"');
  }).filter(Boolean).join("");
- return header("Progressie")+'<div class="progress-dashboard">'+loadPanel()+musclePanel()+'<section class="progress-section records-panel"><div class="row between"><h2>Persoonlijke records</h2>'+b("Historie "+uiIcon("chevron"),"nav","quiet progress-history-link",'data-page="history" aria-label="Trainingshistorie"')+'</div><div class="progress-list">'+(records||'<p class="empty">Nog geen persoonlijke records.</p>')+'</div></section></div>';
+ return header("Progressie")+weekChart()+'<div class="progress-dashboard">'+loadPanel()+musclePanel()+'<section class="progress-section records-panel"><div class="row between"><h2>Persoonlijke records</h2>'+b("Historie "+uiIcon("chevron"),"nav","quiet progress-history-link",'data-page="history" aria-label="Trainingshistorie"')+'</div><div class="progress-list">'+(records||'<p class="empty">Nog geen persoonlijke records.</p>')+'</div></section></div>';
 }
 function exerciseChart(rows,key,unit){
  const max=Math.max(1,...rows.map(x=>x[key])),raw=max/4,power=10**Math.floor(Math.log10(raw)),step=([1,2,2.5,5,10].find(n=>n*power>=raw)||10)*power,ceiling=step*4;
@@ -548,9 +648,9 @@ function refreshProgressRegion(selector,markup,action,attribute,value){
  if(Math.abs(window.scrollY-y)>1)window.scrollTo(0,y);
 }
 
-const APP_VERSION="0.20.0-dev.8-preview.1";
+const APP_VERSION="0.20.0-dev.8";
 let updateRegistration=null,updateMessage="Nog niet gecontroleerd",updateBusy=false,updateApplying=false,updateSeenController=null;
-function updateBlocked(){return restoreBusy||desktopCoachBusy||!booted||!!db.active||!!storageError||!!queue?.status.failure||$("dialog").open||page!=="settings"}
+function updateBlocked(){return syncSaving||restoreBusy||desktopCoachBusy||!booted||!!db.active||!!storageError||!!queue?.status.failure||$("dialog").open||page!=="settings"}
 function updatePanel(){
  const waiting=!!updateRegistration?.waiting,active=!!db.active;
  return '<div class="row between"><small>Geïnstalleerde versie</small><strong id="installed-version">'+APP_VERSION+'</strong></div><div class="line"><p id="update-message" class="muted" role="status">'+h(waiting?(active?"Update beschikbaar · rond je training eerst af.":updateApplying?updateMessage:!["Nog niet gecontroleerd","Controleren…","Geen nieuwe update gevonden.","Update beschikbaar.","Update wordt gedownload…"].includes(updateMessage)?updateMessage:"Update beschikbaar. Je lokale gegevens blijven behouden."):updateMessage)+'</p>'+b(updateBusy?"Controleren…":"Controleren op updates","update-check","quiet full",updateBusy||updateApplying?"disabled":"")+(waiting?b("Bijwerken","update-apply","primary",updateBlocked()||updateApplying?"disabled":""):"")+'</div>';
@@ -605,7 +705,7 @@ async function initUpdates(){
  catch{updateMessage="Offline updatefunctie niet beschikbaar.";refreshUpdatePanel()}
 }
 
-function backupAllowed(){return booted&&!db.active&&!restoreBusy&&!updateApplying&&!desktopCoachBusy&&!storageError&&!queue?.status.failure&&page==="settings"}
+function backupAllowed(){return booted&&!syncClient?.busy&&!db.active&&!restoreBusy&&!updateApplying&&!desktopCoachBusy&&!storageError&&!queue?.status.failure&&page==="settings"}
 function summaryRows(before,after){
  const rows=[["Workouts","workouts"],["Programma’s","programs"],["Activiteiten","events"],["Historie","history"],["Herstelregistraties","recovery"],["Eigen oefeningen","custom"],["Chatberichten (paren)","chat"]];
  return '<div class="backup-summary">'+rows.map(([label,key])=>'<div class="row between"><span>'+label+'</span><strong>'+before[key]+' → '+after[key]+'</strong></div>').join("")+'<div class="row between"><span>Laatste training</span><strong>'+h(before.latest||"—")+' → '+h(after.latest||"—")+'</strong></div></div>';
@@ -613,7 +713,7 @@ function summaryRows(before,after){
 function confirmBackup(candidate){
  if(!backupAllowed())return;
  const incoming=candidate.state;
- showDialog("Back-up herstellen",'<p>Bron: '+h(candidate.label)+'. De huidige lokale gegevens worden vervangen, niet samengevoegd. De vorige toestand blijft exporteerbaar.</p><p class="form-hint">Huidige gegevens → te importeren gegevens. Controleer de aantallen. Exporteer eerst een eigen kopie als je deze nog niet hebt.</p>'+summaryRows(backupSummary(db),backupSummary(incoming))+(incoming.active?'<p class="form-hint">Deze back-up bevat een actieve training die wordt hersteld.</p>':"")+'<label class="checklabel"><input name="confirmRestore" type="checkbox" required> Ik wil mijn huidige lokale dataset vervangen.</label>',form=>{if(form.has("confirmRestore"))void restoreBackup(incoming)});
+ showDialog("Back-up herstellen",'<p>Bron: '+h(candidate.label)+'. De lokale gegevens worden vervangen en synchronisatie stopt. De vorige toestand blijft exporteerbaar.</p><p class="form-hint">Huidige gegevens → te importeren gegevens. Controleer de aantallen. Exporteer eerst een eigen kopie als je deze nog niet hebt.</p>'+summaryRows(backupSummary(db),backupSummary(incoming))+(incoming.active?'<p class="form-hint">Deze back-up bevat een actieve training die wordt hersteld.</p>':"")+'<label class="checklabel"><input name="confirmRestore" type="checkbox" required> Ik wil mijn huidige lokale dataset vervangen.</label>',form=>{if(form.has("confirmRestore"))void restoreBackup(incoming)});
 }
 async function selectBackup(file){
  if(!file)return;
@@ -629,13 +729,107 @@ async function selectBackup(file){
 async function restoreBackup(incoming){
  if(!backupAllowed())return;
  restoreBusy=true;for(const id of ["app","nav","accessory","dialog"])$(id).inert=true;const status=$("backup-status");if(status)status.textContent="Back-up herstellen…";
- try{await queue.flush();if(queue.status.failure||db.active)throw Error("Opslag niet gereed voor herstel");const revision=await store.restore(queue.status.revision,incoming);store.revision=revision;db=incoming;setCoachConsent(false);coachQuestion="";queue=createSaveQueue(store,storageStatus);draft=null;opened=null;libraryReturn=false;sessionReplace=-1;selected=dateToday();week=monday(selected);prNotice="";render();storageStatus();$("backup-status").textContent="Back-up hersteld. Vorige gegevens zijn exporteerbaar."}
+ try{await queue.flush();if(queue.status.failure||db.active)throw Error("Opslag niet gereed voor herstel");const revision=await store.restore(queue.status.revision,incoming);store.revision=revision;store.sync=null;syncStatus("Hersteld · opnieuw koppelen via Instellingen");db=incoming;setCoachConsent(false);coachQuestion="";queue=createSaveQueue(store,storageStatus);draft=null;opened=null;libraryReturn=false;sessionReplace=-1;selected=dateToday();week=monday(selected);prNotice="";render();storageStatus();$("backup-status").textContent="Back-up hersteld. Vorige gegevens zijn exporteerbaar."}
  catch(e){if(e.code==="CONFLICT"){storageError=e;storageStatus()}else if(status)status.textContent=e.message}
  finally{restoreBusy=false;for(const id of ["app","nav","accessory","dialog"])$(id).inert=!!(storageError||queue?.status.failure)}
 }
 async function exportPrevious(){try{const previous=await store.previous();if(!previous){$("backup-status").textContent="Nog geen vorige herstelkopie.";return}downloadJSON(previous.payload,"fitness-manager-voor-herstel-"+dateToday()+".json");$("backup-status").textContent="Vorige herstelkopie geëxporteerd."}catch(e){if($("backup-status"))$("backup-status").textContent=e.message}}
+let syncClient, syncTimer, syncSaving=false, syncConflict=false;
+let syncMessage="Alleen op dit apparaat";
+function syncReady(){
+ return booted && !storageError && !queue.status.failure && !queue.status.pending && !db.active &&
+  !restoreBusy && !updateApplying && !desktopCoachBusy && !syncSaving && !libraryReturn &&
+  !$("dialog").open && !document.activeElement?.matches("input,textarea,select") &&
+  ["today","agenda","schemas","progress","history","settings","programView","exerciseProgress","historyDetail","preview"].includes(page) && !draggedEvent;
+}
+function syncStatus(message,conflict=false){
+ syncMessage=message;
+ syncConflict=conflict;
+ if($("sync-message"))$("sync-message").textContent=message;
+ if($("sync-now"))$("sync-now").textContent=conflict?"Conflict bekijken":store?.sync?"Nu synchroniseren":"Apparaat koppelen";
+ if($("sync-alert"))$("sync-alert").hidden=!conflict;
+}
+function syncPanel(){
+ if(!privateCoach)return "";
+ return card("Synchronisatie",'<p id="sync-message" role="status">'+h(syncMessage)+'</p>'+
+ '<p class="form-hint">Trainingen, planning, herstel, favorieten en recente oefeningen via je privéserver. Gesprekken, sportprofiel, toestemming en lopende trainingen blijven hier.</p>'+
+ b(syncConflict?"Conflict bekijken":store.sync?"Nu synchroniseren":"Apparaat koppelen","sync-now","primary full",'id="sync-now" '+(db.active?"disabled":""))+
+ (store.sync?b("Vorige serverversie exporteren","sync-previous","quiet full")+b("Dit apparaat ontkoppelen","sync-off","quiet full"):"")+
+ (store.hasMigration?b("Kopie vóór eerste koppeling exporteren","sync-export","quiet full"):""));
+}
+function scheduleSync(delay=600){
+ clearTimeout(syncTimer);
+ if(store?.sync && syncClient)syncTimer=setTimeout(()=>runSync(),delay);
+}
+async function runSync(manual=false){
+ if(!syncClient || syncClient.busy)return;
+ if(document.hidden && !manual)return;
+ if(!navigator.onLine){syncStatus("Offline · lokaal opgeslagen");return}
+ const more=await syncClient.run(manual);
+ scheduleSync(more?50:15000);
+}
+async function commitSync(expected,meta,payload,backup){
+ if(!syncReady()||expected!==queue.status.revision)throw Error("Lokale wijzigingen");
+ const changed=!equal(trainingOnly(db),payload);
+ const next=changed?{...db,...payload}:db;
+ syncSaving=true;
+ try{
+  store.revision=await store.checkpoint(expected,meta,next,backup);
+  store.sync=meta;
+  if(backup==="initial")store.hasMigration=true;
+  db=next;
+  if(changed && ((page==="preview" && ((opened?.eventId&&!event(opened.eventId))||!workout(opened?.workoutId))) ||
+     (page==="programView"&&!program(opened))))page="schemas";
+  if(changed && page==="historyDetail"&&!db.history.some(item=>item.id===detailId))page="history";
+  queue=createSaveQueue(store,storageStatus);
+  if(changed || backup || !meta){
+   const focus=document.activeElement?.dataset.action;
+   render();
+   if(focus)Array.from($("app").querySelectorAll("[data-action]")).find(x=>x.dataset.action===focus)?.focus({preventScroll:true});
+  }
+  return store.revision;
+ }finally{syncSaving=false}
+}
+function reviewSync({local,remote,head,result,initial}){
+ const labels={custom:"Oefening",history:"Training",events:"Planning",recovery:"Herstel",programs:"Programma",workouts:"Workout",favorites:"Favorieten",recent:"Recent",all:"Samenvoegen niet veilig · kies een volledige versie"};
+ const details=result.conflicts.map(row=>'<details class="sync-diff"><summary>'+labels[row.key]+' · '+h(row.local?.name||row.remote?.name||row.local?.date||row.remote?.date||"verschil")+'</summary>'+
+ ["local","remote"].map(key=>'<strong>'+(key==="local"?"Hier":"Server")+'</strong><pre>'+h(JSON.stringify(row[key],null,2)??"Verwijderd")+'</pre>').join("")+'</details>').join("");
+ const message=head?"Hier → privéserver · revisie "+head.revision:"Lege privéserver. Gebruik dit apparaat als eerste bron.";
+ return new Promise(resolve=>{
+  showDialog(initial?"Apparaat koppelen":"Wijzigingen vergelijken",
+   '<p>'+message+'</p>'+summaryRows(backupSummary(local),backupSummary(remote))+
+   '<p class="form-hint">Een lokale herstelkopie wordt bewaard. Na bevestiging synchroniseren beide kanten automatisch.</p>'+
+   (details?details+selectField("Gebruik bij alle bovenstaande verschillen","choice",'<option value="">Kies een versie</option><option value="local">Dit apparaat</option><option value="server">Privéserver</option>'):
+   '<p>Na samenvoegen</p>'+summaryRows(backupSummary(local),backupSummary(result.payload)))+
+   '<label class="checklabel"><input type="checkbox" required> Ik heb de gegevens gecontroleerd.</label>',
+   form=>resolve(form.get("choice")||"merge"));
+  if(details)$("choice").required=true;
+  $("dialog").addEventListener("close",()=>resolve(null),{once:true});
+ });
+}
+function startSync(){
+ if(!privateCoach)return;
+ syncClient=createSyncClient({
+  read:()=>({ready:syncReady(),state:db,revision:queue.status.revision,meta:store.sync}),
+  commit:commitSync,review:reviewSync,status:syncStatus
+ });
+ if(store.sync)syncStatus("Wacht op synchronisatie");
+ scheduleSync(100);
+ window.addEventListener("online",()=>scheduleSync(100));
+ window.addEventListener("offline",()=>{if(store.sync)syncStatus("Offline · lokaal opgeslagen")});
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)scheduleSync(100)});
+}
+async function disconnectSync(){
+ if(!syncReady()||syncClient.busy){syncStatus("Wacht tot de huidige actie klaar is");return}
+ if(!confirm("Sync stoppen? Je lokale gegevens blijven bewaard. Eventuele wachtende wijzigingen blijven op dit apparaat."))return;
+ try{
+  await commitSync(queue.status.revision,null,trainingOnly(db));
+  syncStatus("Alleen op dit apparaat");
+ }catch{syncStatus("Ontkoppelen mislukt · controleer lokale opslag")}
+}
+
 let settingsBack="schemas";
-function settings(){return header("Instellingen",settingsBack)+'<div class="settings-stack">'+card("Applicatie",'<div id="update-panel">'+updatePanel()+'</div>')+(desktopCoach()?card("AI-coach en privacy",coachSharingPanel()):"")+card("Gegevens op dit apparaat",(privateCoach?'<p class="form-hint">Privéversie: eigen lokale opslag, geen synchronisatie. Rond in 0.19.1 je training af, exporteer naar Bestanden, open deze geïnstalleerde privéapp en importeer bewust. Vergelijk de aantallen en bewaar beide back-ups. Verwijder je oude app niet.</p>':"")+'<p id="storage-detail">Je trainingen worden op dit apparaat opgeslagen.</p><div class="action-menu">'+menuAction("download","Back-up exporteren","export")+menuAction("upload","Back-up importeren","backup-select",db.active?"disabled":"")+menuAction("download","Gegevens vóór laatste herstel exporteren","backup-previous")+menuAction("settings","Blijvende browseropslag aanvragen","persist-storage")+'</div><input type="file" id="backup-file" accept=".json,application/json" hidden><p id="backup-status" role="status" class="form-hint">'+(db.active?"Rond de actieve training eerst af.":"Importeren vervangt de lokale gegevens pas na controle en bevestiging.")+'</p><p class="muted">Maak regelmatig een back-up en bewaar deze privé. Back-ups bevatten ook sportprofiel en chatgeschiedenis, indien aanwezig. Bij het wissen van websitegegevens kan je historie verloren gaan.</p>')+'<details class="manage-card settings-details" '+(settingsDetailsOpen?"open":"")+'><summary>Test- en technische informatie</summary><div class="settings-details-body"><p>Lokale testversie. Gebruik fictieve testgegevens. Opslag via IndexedDB; er worden geen trainingsgegevens naar Supabase verzonden.</p><p>Apple-login en synchronisatie zijn nog niet aangesloten.</p><small>Uitgesteld: Apple-login · Cloudsynchronisatie · BridgeAthletic-import · Apple Health'+(privateCoach?'':' · AI-modelkoppeling')+'</small>'+b("Voorbeeldworkout","demo-workout","outline full demo-link")+'</div></details></div>'}
+function settings(){return header("Instellingen",settingsBack)+'<div class="settings-stack">'+card("Applicatie",'<div id="update-panel">'+updatePanel()+'</div>')+(desktopCoach()?card("AI-coach en privacy",coachSharingPanel()):"")+syncPanel()+card("Gegevens op dit apparaat",'<p id="storage-detail">Je trainingen worden op dit apparaat opgeslagen.</p><div class="action-menu">'+menuAction("download","Back-up exporteren","export")+menuAction("upload","Back-up importeren","backup-select",db.active?"disabled":"")+menuAction("download","Gegevens vóór laatste herstel exporteren","backup-previous")+menuAction("settings","Blijvende browseropslag aanvragen","persist-storage")+'</div><input type="file" id="backup-file" accept=".json,application/json" hidden><p id="backup-status" role="status" class="form-hint">'+(db.active?"Rond de actieve training eerst af.":"Importeren vervangt de lokale gegevens pas na controle en bevestiging.")+'</p><p class="muted">Maak regelmatig een back-up en bewaar deze privé. Back-ups bevatten ook sportprofiel en chatgeschiedenis, indien aanwezig. Bij het wissen van websitegegevens kan je historie verloren gaan.</p>')+'<details class="manage-card settings-details" '+(settingsDetailsOpen?"open":"")+'><summary>Test- en technische informatie</summary><div class="settings-details-body"><p>Lokale testversie. Gebruik fictieve testgegevens. Opslag via IndexedDB; er worden geen trainingsgegevens naar Supabase verzonden.</p><p>Koppelen kan in de privéapp via Tailscale.</p><small>Uitgesteld: Apple-login · BridgeAthletic-import · Apple Health'+(privateCoach?'':' · AI-modelkoppeling')+'</small>'+b("Voorbeeldworkout","demo-workout","outline full demo-link")+'</div></details></div>'}
 let dialogReturnFocus=null,dialogPreviousFocus=null,dialogTrigger=null;
 function showDialog(title,body,handler){let d=$("dialog");if(!d.open&&!d.contains(document.activeElement)){dialogPreviousFocus=document.activeElement;dialogReturnFocus=dialogTrigger?.isConnected&&!d.contains(dialogTrigger)?dialogTrigger:dialogPreviousFocus;}d.setAttribute("aria-labelledby","dialog-title");d.innerHTML='<form id="dialog-form" class="compact-form"><div class="dialog-heading"><h2 id="dialog-title" tabindex="-1">'+h(title)+'</h2>'+b(uiIcon("close"),"dialog-close","dialog-x",'aria-label="Sluiten"')+'</div><div class="dialog-fields">'+body+'</div><div class="dialog-actions">'+b("Annuleren","dialog-close","dialog-cancel")+'<button type="submit" class="primary">Bevestigen</button></div></form>';if(!d.open)d.showModal();d.querySelector(".dialog-heading h2")?.focus({preventScroll:true});updateAccessory();$("dialog-form").onsubmit=ev=>{ev.preventDefault();const form=new FormData(ev.currentTarget);d.close();handler(form)}}
 function activityNew(){showDialog("Nieuwe activiteit",selectField("Type","type",'<option value="football">Voetbaltraining</option><option value="match">Voetbalwedstrijd</option><option value="other">Overige sport</option>')+field("Naam (optioneel)","name","","text",'placeholder="Bijv. teamtraining" maxlength=100')+fieldPair(field("Datum","date",selected,"date","required"),field("Tijdstip (optioneel)","time","","time"))+fieldPair(field("Verwachte duur","minutes","90","number","required min=1 max=1440"),field("Herhalen","weeks","1","number","required min=1 max=52"))+'<div class="repeat-days" hidden>'+weekdayPicker()+'</div><p class="form-hint">1 week = eenmalige activiteit.</p>',f=>{const date=f.get("date"),weeks=Number(f.get("weeks")),days=f.getAll("days").map(Number),type=f.get("type"),dates=weeks===1?[{date}]:occurrences(date,weeks,days.length?days:[weekday(date)]),series=id();dates.forEach(d=>db.events.push({id:id(),series,type,name:String(f.get("name")).trim()||types[type],date:d.date,time:f.get("time"),minutes:Number(f.get("minutes"))}));selected=date;week=monday(selected);save();go("agenda")});const form=$("dialog-form"),update=()=>{const repeating=Number(form.elements.weeks.value)>1;form.querySelector(".repeat-days").hidden=!repeating;for(const input of form.querySelectorAll('[name="days"]'))input.disabled=!repeating;form.querySelector(".form-hint").textContent=repeating?"Kies weekdagen; zonder selectie geldt de startdag.":"1 week = eenmalige activiteit."};form.elements.weeks.addEventListener("input",update);update()}
@@ -740,7 +934,11 @@ document.addEventListener("change",ev=>{const t=ev.target;if(t.id==="program-wee
 document.addEventListener("focusin",ev=>{const t=ev.target;if(page==="training"&&t.dataset.field&&!t.disabled){activeCell={ex:Number(t.dataset.ex),set:Number(t.dataset.set),field:t.dataset.field};updateAccessory()}else if(!t.closest("#accessory")){activeCell=null;updateAccessory()}});
 document.addEventListener("focusout",ev=>{if(ev.target.dataset.field)setTimeout(()=>{if(!document.activeElement?.dataset?.field&&!document.activeElement?.closest("#accessory")){activeCell=null;updateAccessory()}},80)});
 $("accessory").addEventListener("pointerdown",e=>e.preventDefault());window.visualViewport?.addEventListener("resize",scheduleViewport);window.visualViewport?.addEventListener("scroll",scheduleViewport);window.addEventListener("resize",scheduleViewport);$("dialog").addEventListener("close",()=>{scheduleViewport();const target=dialogReturnFocus,previous=dialogPreviousFocus;requestAnimationFrame(()=>{if(!$("dialog").open&&target?.isConnected&&!target.disabled&&(document.activeElement===document.body||document.activeElement===previous||$("dialog").contains(document.activeElement)))target.focus({preventScroll:true});if(!$("dialog").open){dialogReturnFocus=null;dialogPreviousFocus=null}})});
-document.addEventListener("click",ev=>{const t=ev.target.closest("[data-action]");if(!t||t.disabled||updateApplying||restoreBusy)return;const a=t.dataset.action,i=Number(t.dataset.i),eid=t.dataset.id;if((!booted||storageError||queue?.status.failure)&&!["storage-export","storage-reload"].includes(a))return;dialogTrigger=t;queueMicrotask(()=>{if(dialogTrigger===t)dialogTrigger=null});switch(a){
+document.addEventListener("click",ev=>{const t=ev.target.closest("[data-action]");if(!t||t.disabled||updateApplying||restoreBusy||syncSaving)return;const a=t.dataset.action,i=Number(t.dataset.i),eid=t.dataset.id;if((!booted||storageError||queue?.status.failure)&&!["storage-export","storage-reload"].includes(a))return;dialogTrigger=t;queueMicrotask(()=>{if(dialogTrigger===t)dialogTrigger=null});if(t.closest(".workspace-nav")&&(page==="builder"||page==="historyEditor"||libraryReturn)){
+ if(!confirm("Editor verlaten en je concept sluiten?"))return;
+ draft=null;historyDraft=null;libraryReturn=false;
+}
+switch(a){
 case "nav":case "back":if(t.dataset.page==="coach"){openCoach();break}navigateFrom(t,a==="back");break;
  case "today-week-day":selected=t.dataset.date;week=monday(selected);go("agenda");break;
 case "agenda-today":selected=dateToday();week=monday(selected);go("agenda");break;
@@ -756,7 +954,8 @@ case "cal-add":calendarAdd();break;
 case "cal-plan-fitness":$("dialog").close();planWorkout();break;
 case "cal-plan-other":$("dialog").close();activityNew();break;
 case "activity-new":activityNew();break;case "plan-workout":planWorkout();break;case "event-open":openEvent(event(eid));break;
-case "event-move":{if(page==="programView")$("dialog").close();const e=event(eid);if(!e||db.history.some(x=>x.eventId===e.id))break;if(db.active?.eventId===e.id){alert("Rond de actieve training eerst af of annuleer deze.");break}showDialog(e.type==="fitness"?"Training verplaatsen":"Activiteit bewerken",'<p class="muted">Alleen deze geplande activiteit.</p>'+(e.type!=="fitness"?field("Naam","name",e.name,"text","required maxlength=100"):"")+fieldPair(field("Datum","date",e.date,"date","required"),field("Tijdstip","time",e.time||"","time"))+field("Verwachte duur (minuten)","minutes",e.minutes||"","number","min=1 max=1440")+b(e.type==="football"||e.type==="match"?"Afgelasten / verwijderen":"Verwijderen","event-delete","quiet danger full",'data-id="'+h(e.id)+'"'),f=>{const date=f.get("date");if(e.type==="fitness"&&date!==e.date&&!confirm("Training verplaatsen van "+fmt(e.date)+" naar "+fmt(date)+"?"))return;e.date=date;e.time=f.get("time");e.minutes=f.get("minutes")?Number(f.get("minutes")):0;if(e.type!=="fitness")e.name=String(f.get("name")).trim()||types[e.type];if(page==="agenda"){selected=e.date;week=monday(selected)}save();render()});break}
+case "event-copy":duplicatePlan(event(eid));break;
+case "event-move":{if(page==="programView")$("dialog").close();const e=event(eid);if(!e||db.history.some(x=>x.eventId===e.id))break;if(db.active?.eventId===e.id){alert("Rond de actieve training eerst af of annuleer deze.");break}showDialog(e.type==="fitness"?"Training verplaatsen":"Activiteit bewerken",'<p class="muted">Alleen deze geplande activiteit.</p>'+(e.type!=="fitness"?field("Naam","name",e.name,"text","required maxlength=100"):"")+fieldPair(field("Datum","date",e.date,"date","required"),field("Tijdstip","time",e.time||"","time"))+field("Verwachte duur (minuten)","minutes",e.minutes||"","number","min=1 max=1440")+b(e.type==="football"||e.type==="match"?"Afgelasten / verwijderen":"Verwijderen","event-delete","quiet danger full",'data-id="'+h(e.id)+'"'),f=>{const date=f.get("date");if(!movePlan(e,date))return;e.time=f.get("time");e.minutes=f.get("minutes")?Number(f.get("minutes")):0;if(e.type!=="fitness")e.name=String(f.get("name")).trim()||types[e.type];save();render()});break}
 case "event-delete":{const e=event(eid);if(e&&!db.history.some(x=>x.eventId===e.id)&&db.active?.eventId!==e.id&&confirm(e.type==="football"||e.type==="match"?"Alleen deze activiteit afgelasten? Het coachadvies wordt opnieuw berekend.":"Alleen deze geplande activiteit verwijderen?")){db.events=db.events.filter(x=>x.id!==eid);$("dialog").close();save();render()}break}
 case "schema-tab":{if(schemaTab===eid)break;rememberView();schemaTab=eid;render();window.scrollTo(0,viewPositions.get(viewKey("schemas"))?.y||0);break}
 case "schema-add":showDialog("Nieuw schema",b("Nieuw programma","program-new","outline full")+b("Nieuwe workout","workout-new","outline full"),()=>{});$("dialog-form").querySelector('button[type="submit"]').hidden=true;break;
@@ -907,6 +1106,14 @@ case "dialog-close":$("dialog").close();break;
 case "update-check":checkUpdate(true);break;
 case "update-apply":applyUpdate();break;
 case "backup-select":$("backup-file").click();break;case "backup-previous":exportPrevious();break;
+case "sync-now":void runSync(true);break;
+case "sync-off":void disconnectSync();break;
+case "sync-previous":exchange(null,false,true).then(({head,instance})=>{
+ if(instance!==store.sync?.instance)throw Error();
+ if(head)downloadJSON(head.payload,"fitness-manager-server-"+head.revision+".json");
+ else syncStatus("Nog geen vorige serverversie");
+}).catch(()=>syncStatus("Serverkopie niet beschikbaar"));break;
+case "sync-export":store.migration().then(data=>downloadJSON(data,"fitness-manager-voor-koppeling.json")).catch(()=>syncStatus("Kopie niet beschikbaar"));break;
 case "export":downloadJSON(db,"fitness-manager-"+dateToday()+".json");break;
 case "storage-export":exportRecovery();break;
 case "storage-reload":if(confirm("Herlaad na export. Niet-opgeslagen wijzigingen kunnen verloren gaan."))location.reload();break;
@@ -924,6 +1131,10 @@ window.addEventListener("online",()=>{storageStatus();if(page==="coach"&&!deskto
 window.addEventListener("storage",ev=>{if(ev.key===COACH_CONSENT_KEY||ev.key===null){coachConsentEpoch++;coachConsentOverride=null;}});
 window.addEventListener("pagehide",()=>{foregroundTicker.sync(false);void queue?.flush()});
 window.addEventListener("beforeunload",ev=>{if(restoreBusy||queue?.status.pending||queue?.status.failure){ev.preventDefault();ev.returnValue=""}});
+desktopWidth.addEventListener("change",()=>{
+ if(booted&&["today","progress","programView"].includes(page)&&!$("dialog").open)render();
+ document.querySelectorAll("[data-plan]").forEach(node=>node.draggable=desktopWidth.matches);
+});
 initStorage();
 initUpdates();
 window.addEventListener("online",()=>checkUpdate());document.addEventListener("visibilitychange",()=>{syncTicker();if(document.visibilityState==="visible")checkUpdate();else void queue?.flush()});

@@ -25,6 +25,17 @@ try{
  c.close();c=await openLocalStore({name,legacyRaw:raw});
  check(c.revision===rev+1&&c.state.events[0].id==="imported","restore reopened");
  check((await c.previous()).payload.events.length===27,"previous snapshot reopened");
+ const meta={instance:crypto.randomUUID(),base:null,pending:{mutationId:crypto.randomUUID(),expectedRevision:0,payload:incoming}};
+ const checkpoint=await c.checkpoint(c.revision,meta,incoming,"initial");
+ const newer=structuredClone(incoming);
+ newer.events[0].minutes=90;
+ await c.write(checkpoint,newer);
+ c.close();c=await openLocalStore({name,legacyRaw:raw});
+ check(c.sync.pending.mutationId===meta.pending.mutationId && c.sync.pending.payload.events[0].minutes===60,"immutable pending mutation");
+ check(c.state.events[0].minutes===90 && (await c.migration()).events[0].minutes===60,"durable unsent edit and migration backup");
+ await c.restore(c.revision,await c.migration());
+ c.close();c=await openLocalStore({name,legacyRaw:raw});
+ check(c.sync===null && c.state.events[0].minutes===60,"restoring disconnects sync");
  c.close();let diverged=false;
  try{await openLocalStore({name,legacyRaw:JSON.stringify(emptyState())})}catch(e){diverged=!!e.recovery}
  check(diverged,'legacy divergence not detected');

@@ -1,3 +1,4 @@
+import {mkdirSync} from "node:fs";
 import {spawnSync} from "node:child_process";
 import {homedir} from "node:os";
 import {join} from "node:path";
@@ -20,7 +21,17 @@ async function main(){
   client=sdk.createChatGPT({appName:"Fitness Manager",appId:"fitness-manager",storageDir:join(homedir(),".config","fitness-manager-vm"),sendHostId:true,redirectPort:0,credentialEncryption:encryption,openBrowser(){throw Error("Local consent required")}});
  }catch{console.error("ChatGPT-runtime niet beschikbaar. Privéapp blijft beschikbaar; herstel de koppeling en herstart de service.")}
  // Local-only PWA does not require a live ChatGPT session. API checks sharing.
- const server=createCoachHttp({client,owner,origin,appAssets:loadAppAssets()});
+ let syncStore=null;
+ try {
+  const {openSyncStore}=await import("./sync-store.mjs");
+  const directory=join(homedir(),".local","share","fitness-manager");
+  mkdirSync(directory,{recursive:true,mode:0o700});
+  syncStore=openSyncStore(join(directory,"training.sqlite"),owner);
+ } catch {
+  console.error("Privéopslag niet beschikbaar. Controleer Node en bestandsrechten.");
+ }
+ const server=createCoachHttp({client,owner,origin,syncStore,appAssets:loadAppAssets()});
+ server.once("close",()=>syncStore?.close());
  server.on("error",()=>{console.error("Coachserver kon niet luisteren op lokale poort 8787.");process.exitCode=1});
  server.listen(PORT,"127.0.0.1",()=>console.log("COACH_READY: "+origin+" (via Tailscale Serve)"));
  for(const sig of ["SIGINT","SIGTERM"])process.once(sig,()=>{server.close();server.closeAllConnections()});
