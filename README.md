@@ -2,9 +2,9 @@
 
 Persoonlijke trainingsapp voor laptop en iPhone met fitness, voetbal en andere sportactiviteiten in één kalender. De ontwikkelversie staat op featurebranches. Zie [PRODUCT.md](PRODUCT.md#roadmap-0200) voor de roadmap en [CHANGE.md](CHANGE.md) voor de teststatus.
 
-De preview **0.20.0-dev.11.3** op `feature/today-progress-020` toont alleen de activiteiten van vandaag op de hoofdkaart en geeft direct toegang tot de coach. [Bekijk de dagkaart](docs/dev-11-3/README.md) en [het overzicht van Progressie](docs/dev-11-2/README.md#progressie). De wijzigingen zijn nog niet geïnstalleerd.
+De privéapp op bart-ai draait sinds 13 december 2026 op **0.20.0-dev.11.3**, commit [6352603](https://github.com/Bart-Oerbekke/Fitness-manager/commit/63526035140a26c929d15ab6b2e002e461723666) van `feature/today-progress-020`. [Bekijk de dagkaart](docs/dev-11-3/README.md) en [het overzicht van Progressie](docs/dev-11-2/README.md#progressie).
 
-De integratiebranch `feature/release-audit-020` bevat 0.20.0-dev.11.1. De privéapp op bart-ai draait sinds 13 december 2026 op de goedgekeurde installatie van commit `299d99b`. De stabiele release 0.20.0 blijft open. [Audit, testdekking en herstel](AUDIT-020.md) beschrijft de grenzen van de ontwikkelversie.
+Als een apparaat nog de vorige versie toont, rond dan een lopende training af en kies **Training → Instellingen → Applicatie → Controleren op updates → Bijwerken**. De stabiele release 0.20.0 blijft open. Zie [audit en herstel](AUDIT-020.md) en de [installatiecontrole](CHANGE.md#installatie-van-0200-dev113-op-bart-ai).
 
 ## Eenmalig koppelen via de privéapp
 
