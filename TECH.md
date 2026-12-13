@@ -132,3 +132,15 @@ De rondeactie werkt op alle aangrenzende gekoppelde oefeningen, binnen de bestaa
 ## Dev.10
 
 Het chatcontract accepteert optioneel weeks binnen workout. De parser toetst iedere week opnieuw aan de oefenlimieten. Lokale code genereert IDs en een bestaand programmaschema met weekoverrides. Expliciete kalenderverplaatsingen en annuleringen voegen alleen datum, sporttype, oud/nieuw moment en een interne ID toe aan changes. Het ID gaat niet naar de coach. Recente wijzigingen zijn beperkt tot 24 in de context, de komende zeven weken bevatten na de eerste week alleen een samenvatting. Contexttoestemming v2 wordt afzonderlijk gevraagd. Authenticatie en het SDK-pad blijven apparaatgebonden.
+
+## Dev.11 en verkenning van externe gegevens
+
+`src/analysis.mjs` berekent acht kalenderweken uit de bestaande historie. Uitvoering telt op de werkelijke datum, nakoming op de geplande datum. Minuten met RPE vormen de noemer voor de gemiddelde intensiteit. Volume volgt de bestaande berekening per spiergroep. De programmaanalyse vergelijkt dezelfde oefenvariant op verschillende dagen, zonder warming-ups of overgeslagen oefeningen.
+
+Voorlopige integratiekeuzes op basis van de leveranciersdocumentatie, zonder accountkoppeling of nieuwe kosten. Controleer actuele rechten, voorwaarden, API-versie en quota vóór een implementatie.
+
+- [Apple HealthKit](https://developer.apple.com/documentation/healthkit) vraagt een native iOS-component en toegangsrechten per datatype. De PWA heeft geen directe toegang. Overweeg een losse, alleen-lezen import voor workouts en slaap, met bron-UUID en incrementele updates. Het aparte Expo-prototype blijft intact.
+- [Strava](https://developers.strava.com/docs/authentication/) past bij hardloopsessies via OAuth en de minimaal benodigde leesrechten. Begin met handmatig gestarte incrementele import binnen de limieten. Een externe webhook vereist een bereikbare callback en past niet zonder meer bij de privéserver.
+- [WHOOP](https://developer.whoop.com/docs/developing/getting-started/) biedt via OAuth en API v2 herstel, slaap, cycli en workouts. Houd subjectief herstel apart van de providerscore. Koppel alleen gescoorde metingen met bekende tijdzone en meetperiode.
+
+Bewaar externe tokens buiten de trainingsdatabase op de server. Gebruik bron, sporter en extern activiteits-ID als unieke sleutel. Laat overlappende registraties uit meerdere bronnen beoordelen. Behandel gewijzigde tijden, ingetrokken toestemming, verwijderingen en mislukte imports expliciet. Deel geen extra gegevens met de coach zonder herbeoordeling.

@@ -819,3 +819,29 @@ nav.navvisible{background:#fafafa;border-color:#d7d7d9;max-width:540px;margin:au
 .coach-weeks summary {font-weight:600;cursor:pointer;line-height:1.55}
 .coach-weeks p {font-size:14px;line-height:1.5}
 .coach-workout button {margin-top:8px}
+.volume-panel{border:1px solid #e0e5ee;background:white;border-radius:16px;padding:18px;margin:12px 0 20px;min-width:0}
+.volume-panel h2{margin:0;font-size:19px}
+.trend-heading,.sport-key,.outcome-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.trend-heading select{width:auto;max-width:100%;margin:0}
+.volume-chart{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));align-items:end;gap:8px;margin:20px 0}
+.volume-chart>div{display:grid;justify-items:center;gap:7px;min-width:0;font-size:14px}
+.volume-chart i{display:flex;flex-direction:column-reverse;overflow:hidden;background:#265cde;min-height:0;width:min(70%,65px);border-radius:4px 4px 0 0}
+.volume-chart small{text-align:center}
+.sport-key{justify-content:flex-start;font-size:13px;margin:8px 0}
+.sport-key span{display:flex;align-items:center;gap:6px}
+.sport-key i{width:9px;height:9px;border-radius:3px}
+.bar-football{background:#1d8775}.bar-running{background:#7551ae}.bar-fitness{background:#265cde}.bar-other{background:#7c879e}
+.volume-panel summary{cursor:pointer;font-weight:600;overflow-wrap:anywhere;padding:12px 0}
+.week-table{overflow:auto}
+.week-table table{min-width:670px;width:100%;font-size:13px;border-collapse:collapse}
+.week-table th,.week-table td{text-align:right;white-space:nowrap;padding:9px 6px;border-bottom:1px solid #e3e7ed;color:#26344c}
+.week-table th:first-child{text-align:left;position:sticky;left:0;background:white}
+.outcome-row{width:100%;padding:12px 0;border-radius:0;background:none;text-align:left;border-bottom:1px solid #e0e5ee}
+.outcome-row strong{color:#265cde}
+@media(max-width:600px){
+ .volume-panel{padding:14px}
+ .volume-chart{gap:4px;overflow-x:auto;grid-template-columns:repeat(8,minmax(40px,1fr))}
+ .volume-chart>div{font-size:11px}
+ .volume-chart small{font-size:11px;line-height:1.3}
+ .trend-heading select{width:100%;font-size:16px}
+}

@@ -158,3 +158,7 @@ Een ronde kopiëren geldt voor het hele gekoppelde blok. De bestaande acties voo
 De coach gebruikt vier weken belasting, recente oefeningen en geregistreerde werksets, herstel, profiel, toekomstige sportmomenten en recente wijzigingen. Een voorstel kan één training of een blok met één vast wekelijks trainingsmoment voor twee tot zes weken bevatten. De gebruiker beoordeelt het voorstel, kiest een dag en bevestigt de data. Per week variëren herhalingsdoelen binnen gevalideerde grenzen. Voor latere aanpassingen zijn de bestaande programmabedieningen beschikbaar.
 
 Uitgangspunten zijn progressieve, individueel haalbare dosering, spreiding rond wedstrijden en subjectief herstel naast belasting. Ontbrekende RPE blijft onbekend. Geen blessurevoorspelling uit een belastingratio. De conservatieve agendaregels zijn productkeuzes. Literatuurbasis omvat [weerstandstraining en dosering](https://doi.org/10.1136/bjsports-2023-106807), [IOC over trainingsbelasting](https://doi.org/10.1136/bjsports-2016-096581) en [subjectieve monitoring](https://doi.org/10.1136/bjsports-2015-094758).
+
+## Dev.11
+
+Vergelijk acht weken sporttijd, trainingsbelasting, inspanning, werksets, volume en herstel. Evaluatie per programma koppelt voltooide sessies via de afspraak aan de planning. Verschillen tussen eerste en laatste trainingsdag per oefenvariant zijn beschrijvend. Ze bewijzen geen causaal effect. Hardlopen is een schatting op basis van de naam van overige activiteiten. Er is geen nieuwe invoer nodig.

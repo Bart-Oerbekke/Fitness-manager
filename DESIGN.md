@@ -196,3 +196,7 @@ Volgende set verplaatst de focus met behoud van de bestaande pagina's en navigat
 ## Dev.10
 
 De coachkaart toont de basisworkout met uitklapbare weekdoelen. Los opslaan en het planningspad zijn afzonderlijke acties. De datumkeuze toont eerst een controle van alle trainingsdagen. Een verplicht selectievak bevestigt het aanmaken.
+
+## Dev.11
+
+De keuzelijst boven de grafiek behoudt focus. Naast de balken staan waarden en data, met een legenda per sport en een uitklapbare tabel voor exacte aantallen en meetdekking. Ontbrekende herstel- en inspanningsscores krijgen een streepje. De bestaande records, spieranalyse en koppeling naar de oefeningshistorie blijven toegankelijk.

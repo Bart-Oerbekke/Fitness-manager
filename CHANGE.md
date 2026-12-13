@@ -294,3 +294,7 @@ Dev.8 CI 49106214779 geslaagd. Zelfreview van afronden, terug, setkopieën en bl
 ## 0.20.0-dev.10 — coach
 
 Dev.9 CI 49106691112 geslaagd na actualisatie van de menucontrole voor de extra bewerkactie. Zelfreview dev.10 op privacy, ongeldige invoer, dubbele planning en behoud van fysieke grenzen. Nieuwe context vraagt vernieuwde toestemming. 104 lokale tests en build geslaagd. Testprovider met synthetische periodisering, zonder betaalde AI-aanroep. De kwaliteit van vrije antwoorden van de echte coach is hiermee niet vastgesteld.
+
+## 0.20.0-dev.11 — analyse en herstel
+
+Dev.10 CI 49106843412 geslaagd. Zelfreview van de weekgrenzen, ontbrekende waarden, uitsplitsing per sport en vergelijkbare oefenvarianten. 106 lokale tests, build en browserregressie geslaagd. Extra proef met twee browsers inclusief offline afronding, herladen, open laptopconcept, wisselen van meetwaarde en handmatige oplossing van een herstelconflict. De proef gebruikte tijdelijke SQLite-opslag en fictieve gegevens. Een vaste browsercontrole voor het wisselen van de meetwaarde is toegevoegd. De visuele review van de builder en het conflictscherm gaf verbeterpunten voor de integrale audit.

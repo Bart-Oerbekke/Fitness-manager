@@ -1,3 +1,4 @@
+import {weekSeries,programResults} from "./analysis.mjs";
 import {createSyncClient,exchange} from "./sync-client.mjs";
 import {equal,trainingOnly} from "./sync-data.mjs";
 let draggedEvent=null;
@@ -195,17 +196,51 @@ function desktopSummary(date){
  b("Workout maken","workout-new","primary")+b("Programma maken","program-new","quiet")+'</div><div><h2>Binnenkort</h2>'+
  (list||'<p class="muted">Geen volgende activiteit.</p>')+b("Planning openen","nav","quiet",'data-page="agenda"')+'</div></section>';
 }
+let trendMetric="minutes";
 function weekChart(){
- if(!desktopWidth.matches)return "";
- const rows=Array.from({length:8},(_,i)=>{
-  const start=dateAdd(monday(dateToday()),(i-7)*7);
-  const sessions=db.history.filter(x=>x.date>=start&&x.date<=dateAdd(start,6));
-  const minutes=sessions.reduce((sum,x)=>sum+x.minutes,0);
-  return {start,minutes};
- });
- const max=Math.max(1,...rows.map(x=>x.minutes));
- return '<section class="desktop-only volume-panel"><h2>Sporttijd per week</h2><div class="volume-chart">'+rows.map(({start,minutes})=>
-  '<div><strong>'+minutes+' min</strong><i style="height:'+Math.round(minutes/max*105)+'px"></i><small>'+h(dateLabel(start,{day:"numeric",month:"short"}))+'</small></div>').join("")+'</div></section>';
+ const today=dateToday();
+ const rows=weekSeries(db,allLibrary(),monday(today),today);
+ const metrics={
+  minutes:["Sporttijd","min"],load:["Trainingsbelasting","RPE·min"],intensity:["Gemiddelde intensiteit","/10"],
+  sets:["Werksets","sets"],volume:["Gewichtsvolume","kg"],sleep:["Slaap","/5"],energy:["Energie","/5"],soreness:["Spierpijn","/5"]
+ };
+ for(const name of new Set(rows.flatMap(row=>Object.keys(row.muscles)))){
+  metrics["muscle-"+name]=[name+" · werksets","sets"];
+  for(const row of rows){
+   const group=row.muscles[name];
+   row["muscle-"+name]=group?group.sets+group.timedSets:0;
+  }
+ }
+ if(!Object.hasOwn(metrics,trendMetric))trendMetric="minutes";
+ const measured=["sleep","energy","soreness"].includes(trendMetric);
+ const max=measured?5:trendMetric==="intensity"?10:Math.max(1,...rows.map(row=>row[trendMetric]??0));
+ const title=row=>dateLabel(row.from,{day:"numeric",month:"short"});
+ const options=Object.entries(metrics).map(([key,[label]])=>'<option value="'+h(key)+'" '+(key===trendMetric?"selected":"")+'>'+h(label)+'</option>').join("");
+ const sports={fitness:"Fitness",football:"Voetbal",running:"Hardlopen",other:"Overig"};
+ const bars=rows.map(row=>{
+  const value=row[trendMetric];
+  const parts=trendMetric==="minutes"?Object.keys(sports).map(key=>'<span class="bar-'+key+'" style="flex:'+row.sports[key]+'"></span>').join(""):"";
+  return '<div><strong>'+amount(value)+'</strong><i aria-hidden="true" style="height:'+(value?Math.max(2,Math.round(value/max*120)):0)+'px">'+parts+'</i><small>'+h(title(row))+'</small></div>';
+ }).join("");
+ const legend=Object.entries(sports).map(([key,label])=>'<span><i class="bar-'+key+'"></i>'+label+'</span>').join("");
+ const help=measured?"Gemiddelde van ingevulde dagen. Meer spierpijn geeft een hogere score.":
+  trendMetric==="intensity"||trendMetric==="load"?"Alleen minuten met inspanningsscore. Belasting is duur × RPE. Intensiteit is het tijdgewogen gemiddelde.":
+  trendMetric==="volume"?"Werksets met extern gewicht, in kg × herhalingen. Per zijde en dumbbells tellen dubbel.":
+  trendMetric==="minutes"?"Voetbal omvat wedstrijden. Hardlopen wordt herkend aan de naam van overige sporten.":"Uitgevoerde werksets inclusief tijdsets, exclusief warming-up.";
+ const table=rows.slice().reverse().map(row=>'<tr><th scope="row">'+h(title(row))+'</th>'+
+  [row.sports.fitness,row.sports.football,row.sports.running,row.sports.other,row.rated,row.logged,row.sessions,row.completed+" / "+row.planned].map(n=>'<td>'+n+'</td>').join("")+'</tr>').join("");
+ return '<section class="volume-panel"><div class="trend-heading"><h2>Acht weken</h2><select aria-label="Meetwaarde per week" id="trend-metric">'+options+'</select></div>'+
+  '<p class="form-hint">'+h(metrics[trendMetric][1])+' · tot en met vandaag</p><div class="volume-chart">'+bars+'</div>'+
+  (trendMetric==="minutes"?'<div class="sport-key">'+legend+'</div>':"")+
+  '<p class="form-hint">'+help+' Een streepje betekent dat gegevens ontbreken.</p>'+
+  '<details><summary>Planning en uitvoering</summary><div tabindex="0" role="region" aria-label="Weekgegevens" class="week-table"><table><thead><tr><th>Vanaf</th><th>Fitness</th><th>Voetbal</th><th>Hardlopen</th><th>Overig</th><th>Met RPE</th><th>Hersteldagen</th><th>Sessies</th><th>Gedaan / gepland</th></tr></thead><tbody>'+table+'</tbody></table></div><p class="form-hint">Sporttijd en RPE-dekking in minuten. Sessies tellen op de uitvoerdatum, geplande afspraken op de plandatum. Hersteldagen zijn dagen met een registratie.</p></details></section>';
+}
+function outcomes(){
+ const results=programResults(db,dateToday());
+ if(!results.length)return "";
+ return '<section class="volume-panel"><h2>Programmaresultaten</h2><p class="form-hint">Geplande sessies tot vandaag. Vergelijk je eerste en laatste trainingsdag per variant.</p>'+
+ results.map(row=>'<details><summary>'+h(row.name)+' · '+row.completed+' van '+row.planned+' uitgevoerd</summary>'+
+ (row.comparisons.map(item=>b('<span>'+h(item.name)+' · '+h(item.equipment)+(item.each?" per zijde":"")+'</span><strong>'+amount(item.first)+' → '+amount(item.last)+' '+item.unit+'</strong>',"progress-open","outcome-row",'data-id="'+h(item.id)+'"')).join("")||'<p class="form-hint">Nog geen oefening op twee verschillende dagen geregistreerd.</p>')+'</details>').join("")+'</section>';
 }
 
 function calendarEntry(item){const name=h(item.name),type=h(types[item.type]||"Sport"),meta=[item.time,!item.reference&&item.minutes?item.minutes+" min":"",item.reference?"Uitgevoerd op "+fmt(item.actualDate):item.done?"Voltooid":item.active?"Bezig":""].filter(Boolean).join(" · ");return '<div class="cal-entry '+h(item.type)+'"'+dragAttributes(item)+'><button type="button" class="cal-entry-main" data-action="'+(item.done?"history-open":item.active?"resume":"event-open")+'" data-id="'+h(item.id)+'"><span class="cal-entry-name">'+name+'</span><span class="cal-entry-meta">'+type+(meta?' · '+h(meta):'')+'</span></button>'+(item.done?'<span class="cal-done" aria-label="Voltooid">'+uiIcon("check")+'</span>':item.active?'<span class="cal-done" aria-label="Bezig">'+uiIcon("chevron")+'</span>':b(item.type==="fitness"?"Verplaats":uiIcon("more"),"event-move","cal-more",'data-id="'+h(item.id)+'" aria-label="'+(item.type==="fitness"?"Verplaats ":"Bewerk ")+name+'"')+(page==="agenda"?b("Dupliceren","event-copy","desktop-only quiet plan-copy",'data-id="'+h(item.id)+'" aria-label="Dupliceer '+name+'"'):""))+'</div>'}
@@ -665,7 +700,7 @@ function historyDetail(){let x=db.history.find(s=>s.id===detailId);if(!x)return 
 function amount(n){return n==null?"—":Number(n.toFixed(1)).toLocaleString("nl-NL")}
 function recoveryDialog(){const date=dateToday(),current=db.recovery.find(x=>x.date===date);showDialog("Herstel invullen",'<p class="form-hint">'+fmt(date)+' · 1 = laag/weinig, 5 = hoog/veel. Spierpijn: hoger betekent meer pijn.</p>'+["sleep","energy","soreness"].map((k,i)=>selectField(["Slaapkwaliteit","Energie","Spierpijn"][i],k,[1,2,3,4,5].map(n=>'<option value="'+n+'" '+((current?.[k]??3)===n?"selected":"")+'>'+n+'</option>').join(""))).join(""),f=>{const x={date,sleep:Number(f.get("sleep")),energy:Number(f.get("energy")),soreness:Number(f.get("soreness"))};if(!validRecovery(x))return;db.recovery=db.recovery.filter(y=>y.date!==date);db.recovery.push(x);save();render()})}
 function loadPanel(){const l=sportLoad(db.history,loadWeek,dateAdd(loadWeek,6)),max=Math.max(1,...l.days.map(d=>d.minutes)),current=db.recovery.find(x=>x.date===dateToday());return '<div class="load-region"><section class="progress-section load-panel"><h2>Sportbelasting</h2>'+periodBar("load-week","Week "+weekNumber(loadWeek),weekRange(loadWeek))+'<div class="metric-grid"><div><small>Sporttijd</small><strong>'+amount(l.minutes)+' <small>min</small></strong></div><div><small>Belasting (min × RPE)</small><strong>'+(l.rated?amount(l.load):"—")+'</strong><small>'+l.rated+' / '+l.minutes+' min met RPE</small></div></div><div class="load-chart" aria-label="Sporttijd per dag">'+l.days.map(d=>'<div><div class="load-column">'+Object.entries(d.types).map(([k,m])=>'<span class="'+h(k)+'" style="height:'+Math.max(1,m/max*76)+'px" title="'+h(types[k])+' '+m+' min"></span>').join("")+'</div><small>'+["Zo","Ma","Di","Wo","Do","Vr","Za"][weekday(d.date)]+'</small><small>'+d.minutes+'</small></div>').join("")+'</div><div class="load-legend">'+Object.entries(types).map(([k,v])=>'<small class="'+k+'"><i></i>'+h(v)+'</small>').join("")+'</div></section><section class="progress-section recovery-panel"><h2>Herstel vandaag</h2>'+(current?'<div class="metric-grid recovery-metrics">'+[["Slaap",current.sleep],["Energie",current.energy],["Spierpijn",current.soreness]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'/5</strong></div>').join("")+'</div>'+b("Herstel bewerken","recovery","quiet full"):b("Herstel invullen","recovery","outline full"))+'</section></div>'}
-function musclePanel(){const current=muscleStats(db.history,allLibrary(),muscleWeek,dateAdd(muscleWeek,6)),prev=muscleStats(db.history,allLibrary(),dateAdd(muscleWeek,-7),dateAdd(muscleWeek,-1)),groups=[...new Set([...Object.keys(current),...Object.keys(prev)])].sort((a,b)=>(current[b]?.sets||0)-(current[a]?.sets||0)||a.localeCompare(b)),max=Math.max(1,...groups.map(g=>Math.max(current[g]?.sets||0,prev[g]?.sets||0)));return '<section class="progress-section muscle-panel"><h2>Spiergroepen</h2>'+periodBar("muscle-week","Week "+weekNumber(muscleWeek),weekRange(muscleWeek))+'<p class="form-hint">Voltooide werksets per primaire spiergroep.</p><div class="period-legend"><span><i></i>Deze week</span><span><i class="previous"></i>Vorige week</span></div>'+(groups.length?groups.map(g=>{const x=current[g]||{sets:0,kg:0,timedSets:0,seconds:0},p=prev[g]||{sets:0};return '<div class="muscle-row"><div class="row between"><strong>'+h(g)+'</strong><small>'+x.sets+' sets</small></div><div class="muscle-track"><i style="width:'+(x.sets/max*100)+'%"></i></div><div class="muscle-track prev"><i style="width:'+(p.sets/max*100)+'%"></i></div><small>Vorige week '+p.sets+' sets'+(x.timedSets?' · '+x.timedSets+' tijdsets ('+x.seconds+' sec)':'')+'</small></div>'}).join(""):'<p class="empty">Nog geen voltooide werksets in deze of vorige week.</p>')+'</section>'}
+function musclePanel(){const current=muscleStats(db.history,allLibrary(),muscleWeek,dateAdd(muscleWeek,6)),prev=muscleStats(db.history,allLibrary(),dateAdd(muscleWeek,-7),dateAdd(muscleWeek,-1)),groups=[...new Set([...Object.keys(current),...Object.keys(prev)])].sort((a,b)=>(current[b]?.sets||0)-(current[a]?.sets||0)||a.localeCompare(b)),max=Math.max(1,...groups.map(g=>Math.max(current[g]?.sets||0,prev[g]?.sets||0)));return '<section class="progress-section muscle-panel"><h2>Spiergroepen</h2>'+periodBar("muscle-week","Week "+weekNumber(muscleWeek),weekRange(muscleWeek))+'<p class="form-hint">Voltooide werksets per primaire spiergroep.</p><div class="period-legend"><span><i></i>Deze week</span><span><i class="previous"></i>Vorige week</span></div>'+(groups.length?groups.map(g=>{const x=current[g]||{sets:0,kg:0,timedSets:0,seconds:0},p=prev[g]||{sets:0};return '<div class="muscle-row"><div class="row between"><strong>'+h(g)+'</strong><small>'+x.sets+(x.sets===1?' set':' sets')+'</small></div><div class="muscle-track"><i style="width:'+(x.sets/max*100)+'%"></i></div><div class="muscle-track prev"><i style="width:'+(p.sets/max*100)+'%"></i></div><small>Vorige week '+p.sets+(p.sets===1?' set':' sets')+(x.timedSets?' · '+x.timedSets+' tijdsets ('+x.seconds+' sec)':'')+'</small></div>'}).join(""):'<p class="empty">Nog geen voltooide werksets in deze of vorige week.</p>')+'</section>'}
 function progress(){
  const byExercise=new Map();
  for(const session of db.history){if(session.type!=="fitness")continue;for(const eid of new Set(session.exercises.map(e=>e.exerciseId))){if(!byExercise.has(eid))byExercise.set(eid,[]);byExercise.get(eid).push(session)}}
@@ -673,7 +708,7 @@ function progress(){
    const variants=exerciseMetrics(sessions,eid);if(!variants.length)return "";const v=variants[0];
    return b('<span class="record-name"><strong>'+h(v.name)+'</strong>'+(variants.length>1?'<small>'+variants.length+' varianten</small>':"")+'</span><strong class="record-value">'+h(v.bodyweight?amount(v.maxReps)+" reps":amount(v.maxWeight)+" kg")+'</strong>'+uiIcon("chevron"),"progress-open","progress-list-row",'data-id="'+h(eid)+'"');
  }).filter(Boolean).join("");
- return header("Progressie")+weekChart()+'<div class="progress-dashboard">'+loadPanel()+musclePanel()+'<section class="progress-section records-panel"><div class="row between"><h2>Persoonlijke records</h2>'+b("Historie "+uiIcon("chevron"),"nav","quiet progress-history-link",'data-page="history" aria-label="Trainingshistorie"')+'</div><div class="progress-list">'+(records||'<p class="empty">Nog geen persoonlijke records.</p>')+'</div></section></div>';
+ return header("Progressie")+weekChart()+outcomes()+'<div class="progress-dashboard">'+loadPanel()+musclePanel()+'<section class="progress-section records-panel"><div class="row between"><h2>Persoonlijke records</h2>'+b("Historie "+uiIcon("chevron"),"nav","quiet progress-history-link",'data-page="history" aria-label="Trainingshistorie"')+'</div><div class="progress-list">'+(records||'<p class="empty">Nog geen persoonlijke records.</p>')+'</div></section></div>';
 }
 function exerciseChart(rows,key,unit){
  const max=Math.max(1,...rows.map(x=>x[key])),raw=max/4,power=10**Math.floor(Math.log10(raw)),step=([1,2,2.5,5,10].find(n=>n*power>=raw)||10)*power,ceiling=step*4;
@@ -701,7 +736,7 @@ function refreshProgressRegion(selector,markup,action,attribute,value){
  if(Math.abs(window.scrollY-y)>1)window.scrollTo(0,y);
 }
 
-const APP_VERSION="0.20.0-dev.10";
+const APP_VERSION="0.20.0-dev.11";
 let updateRegistration=null,updateMessage="Nog niet gecontroleerd",updateBusy=false,updateApplying=false,updateSeenController=null;
 function updateBlocked(){return syncSaving||restoreBusy||desktopCoachBusy||!booted||!!db.active||!!storageError||!!queue?.status.failure||$("dialog").open||page!=="settings"}
 function updatePanel(){
@@ -989,7 +1024,11 @@ document.addEventListener("change",ev=>{
 document.addEventListener("keydown",ev=>{if(page==="training"&&ev.key==="Enter"&&ev.target.dataset.field){ev.preventDefault();focusNext()}});
 document.addEventListener("submit",ev=>{if(ev.target.dataset.form==="history"){ev.preventDefault();syncHistory();if(!validateHistoryDraft(historyDraft)){alert("Controleer naam, datum, duur en werkelijke waarden; vink minimaal één uitgevoerde set af.");return}const x=copy(historyDraft);x.name=x.name.trim();for(const e of x.exercises||[]){for(const s of e.logs){s.reps=String(s.reps).replace(",",".");s.kg=String(s.kg).replace(",",".")}}const idx=db.history.findIndex(h=>h.id===x.id);if(idx<0)db.history.push(x);else db.history[idx]=x;detailId=x.id;if(idx<0)historyBack=historyOrigin;historyDraft=null;save();go("historyDetail");return}if(ev.target.dataset.form!=="builder")return;ev.preventDefault();syncBuilder();if(!draft.name.trim()||!draft.exercises.length||!validSupersets(draft.exercises)||draft.exercises.some(e=>!repRange(e.reps)||!validSetTargets(e)||!Number.isInteger(e.warmupCount)||e.warmupCount<0||e.warmupCount>10||(e.warmupCount>0&&(!repRange(e.warmupReps)||(e.warmupKg!==""&&!validKg(e.warmupKg))))||!Number.isInteger(e.sets)||e.sets<1||e.sets>30||!Number.isInteger(e.rest)||e.rest<0||e.rest>900||(!e.bodyweight&&e.kg!==""&&!validKg(e.kg)))){alert("Controleer naam, sets, reps, gewicht en trainingsblokken (2–6 oefeningen met evenveel werksets; geen dropsets in circuit).");return}const idx=db.workouts.findIndex(w=>w.id===draft.id);if(idx<0)db.workouts.push(copy(draft));else db.workouts[idx]=copy(draft);opened={workoutId:draft.id};save();draft=null;go("preview")});
 document.addEventListener("input",ev=>{const t=ev.target;if(t.id==="coach-question")coachQuestion=t.value;if(t.id==="coach-model")desktopCoachModel=t.value;if(t.id==="coach-response")coachResponse=t.value;if(page==="builder"&&t.closest(".builder-fold")){const fold=t.closest(".builder-fold"),i=Number(fold.dataset.builderIndex),f=$("builder-form"),summary=fold.querySelector("[data-builder-summary]");if(summary&&f)summary.textContent=builderSummary({sets:f.elements["sets"+i].value,reps:f.elements["reps"+i].value,kg:f.elements["kg"+i]?.value,bodyweight:f.elements["bw"+i].checked,mode:f.elements["mode"+i]?.value,rest:f.elements["rest"+i].value})}if(page==="training"&&t.dataset.field){const s=db.active?.exercises[Number(t.dataset.ex)]?.logs[Number(t.dataset.set)],value=t.value.replace(",",".");if(s&&!s.done&&["reps","kg"].includes(t.dataset.field)&&s[t.dataset.field]!==value){s[t.dataset.field]=value;save();updateAccessory()}}if(page==="schemas"&&t.id==="workout-search"){workoutSearch=t.value;$("workout-results").innerHTML=workoutResults()}if(page==="libraryView"&&t.id==="search"){filters.q=t.value;updateFilters()}});
-document.addEventListener("change",ev=>{const t=ev.target;if(t.id==="program-week-picker"&&page==="programView"){changeProgramWeek(Number(t.value),"select");return}if(t.id==="backup-file"){const f=t.files?.[0];t.value="";selectBackup(f);return}if(page==="builder"&&(t.matches("[data-bodyweight],[data-target-toggle]")||/^mode\d+$|^sets\d+$/.test(t.name||""))){const card=t.closest(".builder-card");syncBuilder();if(card)refreshBuilderCard(Number(card.dataset.order));else render()}if(page==="libraryView"&&(t.id==="muscle"||t.id==="equipment")){filters[t.id==="muscle"?"m":"e"]=t.value;updateFilters()}});
+document.addEventListener("change",ev=>{const t=ev.target;if(t.id==="trend-metric"){
+ trendMetric=t.value;
+ t.closest(".volume-panel").outerHTML=weekChart();
+ $("trend-metric").focus({preventScroll:true});return;
+}if(t.id==="program-week-picker"&&page==="programView"){changeProgramWeek(Number(t.value),"select");return}if(t.id==="backup-file"){const f=t.files?.[0];t.value="";selectBackup(f);return}if(page==="builder"&&(t.matches("[data-bodyweight],[data-target-toggle]")||/^mode\d+$|^sets\d+$/.test(t.name||""))){const card=t.closest(".builder-card");syncBuilder();if(card)refreshBuilderCard(Number(card.dataset.order));else render()}if(page==="libraryView"&&(t.id==="muscle"||t.id==="equipment")){filters[t.id==="muscle"?"m":"e"]=t.value;updateFilters()}});
 document.addEventListener("focusin",ev=>{const t=ev.target;if(page==="training"&&t.dataset.field&&!t.disabled){activeCell={ex:Number(t.dataset.ex),set:Number(t.dataset.set),field:t.dataset.field};updateAccessory()}else if(!t.closest("#accessory")){activeCell=null;updateAccessory()}});
 document.addEventListener("focusout",ev=>{if(ev.target.dataset.field)setTimeout(()=>{if(!document.activeElement?.dataset?.field&&!document.activeElement?.closest("#accessory")){activeCell=null;updateAccessory()}},80)});
 $("accessory").addEventListener("pointerdown",e=>e.preventDefault());window.visualViewport?.addEventListener("resize",scheduleViewport);window.visualViewport?.addEventListener("scroll",scheduleViewport);window.addEventListener("resize",scheduleViewport);$("dialog").addEventListener("close",()=>{scheduleViewport();const target=dialogReturnFocus,previous=dialogPreviousFocus;requestAnimationFrame(()=>{if(!$("dialog").open&&target?.isConnected&&!target.disabled&&(document.activeElement===document.body||document.activeElement===previous||$("dialog").contains(document.activeElement)))target.focus({preventScroll:true});if(!$("dialog").open){dialogReturnFocus=null;dialogPreviousFocus=null}})});
