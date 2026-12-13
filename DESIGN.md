@@ -192,3 +192,7 @@ Vanaf 1000 px staan de vijf routes links, ook bij bewerken. Vanaf 1300 px past d
 ## Dev.9
 
 Volgende set verplaatst de focus met behoud van de bestaande pagina's en navigatie. Een korte bevestigingsanimatie respecteert verminderde beweging. In de builder werken terugknop en randgebaar met dezelfde conceptcontrole. Opslaan kan met Ctrl/Cmd+S.
+
+## Dev.10
+
+De coachkaart toont de basisworkout met uitklapbare weekdoelen. Los opslaan en het planningspad zijn afzonderlijke acties. De datumkeuze toont eerst een controle van alle trainingsdagen. Een verplicht selectievak bevestigt het aanmaken.

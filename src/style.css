@@ -815,3 +815,7 @@ nav.navvisible{background:#fafafa;border-color:#d7d7d9;max-width:540px;margin:au
  .set.set-complete{animation:mark-set .22s ease-out}
  @keyframes mark-set{from{background:#dce9ff}}
 }
+.coach-weeks details {margin:8px 0;border-top:1px solid #dce1ea;padding:8px 0}
+.coach-weeks summary {font-weight:600;cursor:pointer;line-height:1.55}
+.coach-weeks p {font-size:14px;line-height:1.5}
+.coach-workout button {margin-top:8px}

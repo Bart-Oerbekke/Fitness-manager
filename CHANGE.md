@@ -290,3 +290,7 @@ Zelfreview. Lokale Node-controles, 100 tests, build en Chromium-regressie uitgev
 ## 0.20.0-dev.9 — training en builder
 
 Dev.8 CI 49106214779 geslaagd. Zelfreview van afronden, terug, setkopieën en blokken. Behoud bestaande duplicatie van oefeningen en trainingen. Werksetdoelen per ronde worden onafhankelijk gekopieerd. Warming-up komt vóór de eerste werkset en een extra kopie is altijd onbevestigd. 102 lokale tests en build geslaagd. Browserchecks voor focus en rondekopie toegevoegd.
+
+## 0.20.0-dev.10 — coach
+
+Dev.9 CI 49106691112 geslaagd na actualisatie van de menucontrole voor de extra bewerkactie. Zelfreview dev.10 op privacy, ongeldige invoer, dubbele planning en behoud van fysieke grenzen. Nieuwe context vraagt vernieuwde toestemming. 104 lokale tests en build geslaagd. Testprovider met synthetische periodisering, zonder betaalde AI-aanroep. De kwaliteit van vrije antwoorden van de echte coach is hiermee niet vastgesteld.

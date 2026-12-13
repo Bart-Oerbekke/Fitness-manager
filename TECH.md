@@ -128,3 +128,7 @@ Koppel in Instellingen eerst het bronapparaat na eigen export. Vergelijk bij kop
 ## Dev.9
 
 De rondeactie werkt op alle aangrenzende gekoppelde oefeningen, binnen de bestaande limiet van 30 sets. De actieve training gebruikt de bestaande logs en extra/warmup-vlaggen. Alleen gewijzigde kaarten worden vervangen. Geen wijziging aan het back-upformaat.
+
+## Dev.10
+
+Het chatcontract accepteert optioneel weeks binnen workout. De parser toetst iedere week opnieuw aan de oefenlimieten. Lokale code genereert IDs en een bestaand programmaschema met weekoverrides. Expliciete kalenderverplaatsingen en annuleringen voegen alleen datum, sporttype, oud/nieuw moment en een interne ID toe aan changes. Het ID gaat niet naar de coach. Recente wijzigingen zijn beperkt tot 24 in de context, de komende zeven weken bevatten na de eerste week alleen een samenvatting. Contexttoestemming v2 wordt afzonderlijk gevraagd. Authenticatie en het SDK-pad blijven apparaatgebonden.

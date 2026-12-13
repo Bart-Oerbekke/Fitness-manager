@@ -20,3 +20,31 @@ test("approved workout uses real library IDs, no weight, independent of events a
  assert.deepEqual(normalizeState(emptyState()),emptyState());
  assert.throws(()=>normalizeCoachChat({...s.coachChat,turns:Array(31).fill(s.coachChat.turns[0])}));
 });
+
+import {prepareCoachPlan} from "../src/coach-chat.mjs";
+import {trainingOnly} from "../src/sync-data.mjs";
+const cycle={...proposal,weeks:[{focus:"Techniek",reps:[2,5]},{focus:"Opbouw",reps:[3,6]},{focus:"Lichter",reps:[2,4]}]};
+test("periodization is bounded, reviewed, compatible with backup and linked by workout exercise",()=>{
+ const db=emptyState();
+ const reply=parseCoachChatReply(JSON.stringify({advice:"Voorwaardelijk",workout:cycle}));
+ const {workout,events,program}=prepareCoachPlan(db,reply.workout,"2026-12-10",today,()=>crypto.randomUUID());
+ assert.deepEqual(db,emptyState());
+ assert.deepEqual(events.map(x=>x.date),["2026-12-10","2026-12-17","2026-12-24"]);
+ assert.equal(program.overrides[workout.id][3][workout.exercises[1].id].reps,"4");
+ assert.equal(trainingOnly({...db,programs:[program],events,workouts:[workout]}).programs.length,1);
+ for(const reps of [[3],[9,1],[2,0],[2,"6"]])assert.throws(()=>validateCoachWorkout({...cycle,weeks:[cycle.weeks[0],{focus:"X",reps}]}));
+ db.events=[{date:"2026-12-19",type:"match"}];
+ assert.throws(()=>prepareCoachPlan(db,cycle,"2026-12-10",today,()=>crypto.randomUUID()),/sportplanning/);
+});
+test("four weeks of context distinguish missing exertion and account for cancellations",()=>{
+ const db=emptyState();
+ db.changes=[{id:"hidden_id",date:today,type:"football",from:today,to:null}];
+ db.history=[{date:today,minutes:90,rpe:6,type:"match",note:"hidden_note"}];
+ const prompt=coachChatPrompt(db,today,"Plan");
+ assert.ok(!prompt.includes("hidden_id")&&!prompt.includes("hidden_note"));
+ const context=JSON.parse(prompt.split("\n").at(-1)).context;
+ assert.equal(context.weeks.length,4);
+ assert.equal(context.weeks[0].sessionRpeMinutes,null);
+ assert.equal(context.weeks.at(-1).sessionRpeMinutes,540);
+ assert.equal(context.changes[0].to,null);
+});

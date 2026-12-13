@@ -5,7 +5,7 @@ import {duplicateRound,insertSessionSet,nextTrainingSet,footballCoachPrompt,pars
 import {library} from './library.mjs';
 import {createPrivateCoach} from './private-coach.mjs';
 import {isKeyboardOpen,motionDuration,feedback,activeSetSummary,revealFocusedField} from './iphone-ux.mjs';
-import {emptyCoachChat,validateCoachProfile,coachChatPrompt,parseCoachChatReply,buildCoachWorkout,coachExerciseLabel,COACH_MAX_TURNS} from './coach-chat.mjs';
+import {prepareCoachPlan,emptyCoachChat,validateCoachProfile,coachChatPrompt,parseCoachChatReply,buildCoachWorkout,coachExerciseLabel,COACH_MAX_TURNS} from './coach-chat.mjs';
 import {getExerciseDetail,exerciseDetails} from './exercise-details.mjs';
 import {LEGACY_KEY,emptyState,openLocalStore,createSaveQueue} from './storage.mjs';
 import {readImportCandidates,backupSummary,MAX_IMPORT_BYTES,createVisibleTicker,createUpdateGate} from './foundation.mjs';
@@ -114,9 +114,14 @@ function dragAttributes(item){
  if(item.done||item.active||page!=="agenda")return "";
  return ' data-plan="'+h(item.id)+'" draggable="'+desktopWidth.matches+'"';
 }
+function noteCalendarChange(e,to){
+ const date=dateToday();
+ db.changes=[...(db.changes||[]).filter(x=>x.date>=dateAdd(date,-28)),{id:id(),date,from:e.date,to,type:e.type}];
+}
 function movePlan(e,date){
  if(!movable(e)||!validDate(date))return;
  if(date!==e.date && e.type==="fitness"&&!confirm("Training verplaatsen van "+fmt(e.date)+" naar "+fmt(date)+"?"))return;
+ if(e.date!==date)noteCalendarChange(e,date);
  e.date=date;
  if(page==="agenda"){selected=date;week=monday(date)}
  return true;
@@ -231,17 +236,50 @@ let coachQuestion="",coachResponse="",coachStatus="";
 let desktopCoachSession=null,desktopCoachModels=[],desktopCoachModel="",desktopCoachBusy=false,desktopCoachError="",coachCheckedAt=0;
 const privateCoach=createPrivateCoach(window.location);
 const desktopCoach=()=>window.fmCoach||privateCoach||null;
-const COACH_CONSENT_KEY="fm-coach-context-consent-v1";
+const COACH_CONSENT_KEY="fm-coach-context-consent-v2";
 let coachPendingQuestion="",coachConsentOverride=null,coachConsentEpoch=0;
 function coachChat(){return db.coachChat||emptyCoachChat()}
 function coachConsent(){if(coachConsentOverride!==null)return coachConsentOverride;try{return localStorage.getItem(COACH_CONSENT_KEY)==="yes"}catch{return false}}
 function setCoachConsent(value){coachConsentEpoch++;coachConsentOverride=value;try{if(value)localStorage.setItem(COACH_CONSENT_KEY,"yes");else localStorage.removeItem(COACH_CONSENT_KEY);coachConsentOverride=null}catch{}}
-function coachContextNotice(){return "Bij verzenden deelt Fitness Manager je vraag, sportprofiel, agenda, maximaal 14 recente trainingslogs, herstel en de laatste 6 gesprekken (vraag en antwoord) met ChatGPT via de gekoppelde verbinding. Alleen bij jouw eigen verzendactie. Je kunt dit intrekken in Instellingen. De laatste 30 vraag-antwoordparen blijven lokaal bewaard en zitten in je back-up."}
+function coachContextNotice(){return "Bij verzenden deelt Fitness Manager je vraag, sportprofiel, agenda met wijzigingen, vier weken belasting, maximaal 14 recente trainingslogs, herstel en de laatste 6 gesprekken (vraag en antwoord) met ChatGPT via de gekoppelde verbinding. Alleen bij jouw eigen verzendactie. Je kunt dit intrekken in Instellingen. De laatste 30 vraag-antwoordparen blijven lokaal bewaard en zitten in je back-up."}
 function coachSharingPanel(){return '<p class="form-hint">'+h(coachConsent()?"Trainingscontext delen: toegestaan.":"Trainingscontext delen: niet toegestaan.")+'</p>'+b(coachConsent()?"Toestemming intrekken":"Toestemming instellen",coachConsent()?"coach-revoke":"coach-consent","outline full")+'<small>'+h(coachContextNotice())+'</small>'+b("Sportprofiel","coach-profile","quiet full")+b("Chatgeschiedenis wissen","coach-clear","quiet full",(desktopCoachBusy?"disabled":""))+'<a class="coach-external" href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">ChatGPT-gebruik beheren</a>'}
+function coachWeeks(workout){
+ if(!workout.weeks)return "";
+ return '<div class="coach-weeks">'+workout.weeks.map((week,index)=>
+  '<details><summary>Week '+(index+1)+' · '+h(week.focus)+'</summary>'+
+  workout.exercises.map((e,j)=>'<p>'+h(coachExerciseLabel(e.exerciseId).name)+' · '+e.sets+' × '+week.reps[j]+(coachExerciseLabel(e.exerciseId).each?" per zijde":"")+'</p>').join("")+'</details>').join("")+'</div>';
+}
+function planCoachWorkout(turnId){
+ const turn=coachChat().turns.find(t=>t.id===turnId);
+ if(!turn?.workout||turn.savedWorkoutId||desktopCoachBusy||db.active)return;
+ const w=turn.workout;
+ const planned=w.weeks?"Programma":"Workout";
+ showDialog(planned+" plannen",'<p>'+h(w.name)+' · '+w.minutes+' min per training</p>'+coachWeeks(w)+
+  field("Eerste training","start",dateAdd(dateToday(),1),"date",'required min="'+dateAdd(dateToday(),1)+'"')+
+  '<p class="form-hint">Controleer de data en je herstel. Teamtrainingen en wedstrijden hebben voorrang.</p>',form=>{
+   let plan;
+   try{plan=prepareCoachPlan(db,w,form.get("start"),dateToday(),id)}
+   catch(error){alert(error.message);return}
+   const dates=plan.events.map((e,i)=>'<p>'+h(dateLabel(e.date,{weekday:"long",day:"numeric",month:"long",year:"numeric"}))+' · '+h(w.weeks?.[i].focus||w.name)+'</p>').join("");
+   showDialog("Planning controleren",dates+coachWeeks(w)+'<label class="checklabel"><input type="checkbox" required> Ik wil de workout en deze planning opslaan.</label>',()=>{
+    if(db.active||desktopCoachBusy||storageError||queue.status.failure||!coachChat().turns.some(t=>t.id===turnId&&!t.savedWorkoutId))return;
+    if(plan.events[0].date<=dateToday())return alert("Kies een nieuwe startdatum.");
+    db.workouts.push(plan.workout);
+    if(plan.program)db.programs.push(plan.program);
+    db.events.push(...plan.events);
+    db.coachChat={...coachChat(),turns:coachChat().turns.map(t=>t.id===turnId?{...t,savedWorkoutId:plan.workout.id}:t)};
+    selected=plan.events[0].date;week=monday(selected);
+    save();go("agenda");
+   });
+   $("dialog-form").querySelector('[type=submit]').textContent="Opslaan en plannen";
+  });
+ $("dialog-form").querySelector('[type=submit]').textContent="Data controleren";
+}
+
 function coachWorkoutCard(t){
  if(!t.workout)return "";
  const w=t.workout;
- return '<section class="coach-workout"><strong>'+h(w.name)+'</strong><small>Circa '+w.minutes+' min · voorwaardelijk workouttemplate</small>'+w.exercises.map(e=>{const c=coachExerciseLabel(e.exerciseId);return '<div class="coach-exercise"><strong>'+h(c.name)+'</strong><small>'+e.sets+' × '+e.reps+(c.each?" ea":"")+' · '+e.rest+' sec rust</small></div>'}).join("")+'<small>Geen automatisch trainingsmoment. Warming-up/cooling-down zijn niet automatisch als oefeningen opgenomen. Controleer op de dag zelf je herstel en voetbalagenda.</small>'+b(t.savedWorkoutId?"Toegevoegd aan workouts":"Toevoegen aan workouts","coach-save-workout","outline full",'data-id="'+h(t.id)+'" '+(t.savedWorkoutId||desktopCoachBusy?"disabled":""))+'</section>';
+ return '<section class="coach-workout"><strong>'+h(w.name)+'</strong><small>Circa '+w.minutes+' min · voorwaardelijk workouttemplate</small>'+w.exercises.map(e=>{const c=coachExerciseLabel(e.exerciseId);return '<div class="coach-exercise"><strong>'+h(c.name)+'</strong><small>'+e.sets+' × '+e.reps+(c.each?" ea":"")+' · '+e.rest+' sec rust</small></div>'}).join("")+'<small>Geen automatisch trainingsmoment. Warming-up/cooling-down zijn niet automatisch als oefeningen opgenomen. Controleer op de dag zelf je herstel en voetbalagenda.</small>' +coachWeeks(w)+(t.savedWorkoutId?"":b(w.weeks?"Programma beoordelen en plannen":"Workout beoordelen en plannen","coach-plan","primary full",'data-id="'+h(t.id)+'" '+(desktopCoachBusy||db.active?"disabled":"")))+b(t.savedWorkoutId?"Toegevoegd aan workouts":"Toevoegen aan workouts","coach-save-workout","outline full",'data-id="'+h(t.id)+'" '+(t.savedWorkoutId||desktopCoachBusy?"disabled":""))+'</section>';
 }
 function scrollCoachEnd(){const messages=document.querySelector(".coach-messages");if(messages)messages.scrollTop=messages.scrollHeight}
 function desktopCoachPanel(){
@@ -663,7 +701,7 @@ function refreshProgressRegion(selector,markup,action,attribute,value){
  if(Math.abs(window.scrollY-y)>1)window.scrollTo(0,y);
 }
 
-const APP_VERSION="0.20.0-dev.9";
+const APP_VERSION="0.20.0-dev.10";
 let updateRegistration=null,updateMessage="Nog niet gecontroleerd",updateBusy=false,updateApplying=false,updateSeenController=null;
 function updateBlocked(){return syncSaving||restoreBusy||desktopCoachBusy||!booted||!!db.active||!!storageError||!!queue?.status.failure||$("dialog").open||page!=="settings"}
 function updatePanel(){
@@ -806,7 +844,7 @@ async function commitSync(expected,meta,payload,backup){
  }finally{syncSaving=false}
 }
 function reviewSync({local,remote,head,result,initial}){
- const labels={custom:"Oefening",history:"Training",events:"Planning",recovery:"Herstel",programs:"Programma",workouts:"Workout",favorites:"Favorieten",recent:"Recent",all:"Samenvoegen niet veilig · kies een volledige versie"};
+ const labels={changes:"Agendawijziging",custom:"Oefening",history:"Training",events:"Planning",recovery:"Herstel",programs:"Programma",workouts:"Workout",favorites:"Favorieten",recent:"Recent",all:"Samenvoegen niet veilig · kies een volledige versie"};
  const details=result.conflicts.map(row=>'<details class="sync-diff"><summary>'+labels[row.key]+' · '+h(row.local?.name||row.remote?.name||row.local?.date||row.remote?.date||"verschil")+'</summary>'+
  ["local","remote"].map(key=>'<strong>'+(key==="local"?"Hier":"Server")+'</strong><pre>'+h(JSON.stringify(row[key],null,2)??"Verwijderd")+'</pre>').join("")+'</details>').join("");
  const message=head?"Hier → privéserver · revisie "+head.revision:"Lege privéserver. Gebruik dit apparaat als eerste bron.";
@@ -977,7 +1015,7 @@ case "cal-plan-other":$("dialog").close();activityNew();break;
 case "activity-new":activityNew();break;case "plan-workout":planWorkout();break;case "event-open":openEvent(event(eid));break;
 case "event-copy":duplicatePlan(event(eid));break;
 case "event-move":{if(page==="programView")$("dialog").close();const e=event(eid);if(!e||db.history.some(x=>x.eventId===e.id))break;if(db.active?.eventId===e.id){alert("Rond de actieve training eerst af of annuleer deze.");break}showDialog(e.type==="fitness"?"Training verplaatsen":"Activiteit bewerken",'<p class="muted">Alleen deze geplande activiteit.</p>'+(e.type!=="fitness"?field("Naam","name",e.name,"text","required maxlength=100"):"")+fieldPair(field("Datum","date",e.date,"date","required"),field("Tijdstip","time",e.time||"","time"))+field("Verwachte duur (minuten)","minutes",e.minutes||"","number","min=1 max=1440")+b(e.type==="football"||e.type==="match"?"Afgelasten / verwijderen":"Verwijderen","event-delete","quiet danger full",'data-id="'+h(e.id)+'"'),f=>{const date=f.get("date");if(!movePlan(e,date))return;e.time=f.get("time");e.minutes=f.get("minutes")?Number(f.get("minutes")):0;if(e.type!=="fitness")e.name=String(f.get("name")).trim()||types[e.type];save();render()});break}
-case "event-delete":{const e=event(eid);if(e&&!db.history.some(x=>x.eventId===e.id)&&db.active?.eventId!==e.id&&confirm(e.type==="football"||e.type==="match"?"Alleen deze activiteit afgelasten? Het coachadvies wordt opnieuw berekend.":"Alleen deze geplande activiteit verwijderen?")){db.events=db.events.filter(x=>x.id!==eid);$("dialog").close();save();render()}break}
+case "event-delete":{const e=event(eid);if(e&&!db.history.some(x=>x.eventId===e.id)&&db.active?.eventId!==e.id&&confirm(e.type==="football"||e.type==="match"?"Alleen deze activiteit afgelasten? Het coachadvies wordt opnieuw berekend.":"Alleen deze geplande activiteit verwijderen?")){noteCalendarChange(e,null);db.events=db.events.filter(x=>x.id!==eid);$("dialog").close();save();render()}break}
 case "schema-tab":{if(schemaTab===eid)break;rememberView();schemaTab=eid;render();window.scrollTo(0,viewPositions.get(viewKey("schemas"))?.y||0);break}
 case "schema-add":showDialog("Nieuw schema",b("Nieuw programma","program-new","outline full")+b("Nieuwe workout","workout-new","outline full"),()=>{});$("dialog-form").querySelector('button[type="submit"]').hidden=true;break;
 case "program-menu":managementMenu("program",program(eid));break;
@@ -1096,6 +1134,7 @@ case "coach-open":openCoach();break;
  case "coach-consent":if($("dialog").open)$("dialog").close();coachConsentDialog();break;
  case "coach-revoke":setCoachConsent(false);if($("dialog").open)$("dialog").close();render();break;
  case "coach-clear":if($("dialog").open)$("dialog").close();coachClear();break;
+ case "coach-plan":planCoachWorkout(eid);break;
  case "coach-save-workout":coachSaveWorkout(eid);break;
  case "coach-export":coachExport();break;
  case "coach-copy":coachCopy();break;

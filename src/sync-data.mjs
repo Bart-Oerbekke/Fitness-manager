@@ -37,7 +37,7 @@ function checkExercises(row, type) {
   }
 }
 export function validateTraining(input) {
-  if (!input || input.active != null || Object.keys(input).some(k => !Object.hasOwn(emptyState(),k))) invalid();
+  if (!input || input.active != null || Object.keys(input).some(k => k!=="changes" && !Object.hasOwn(emptyState(),k))) invalid();
   const data = parseBackup(JSON.stringify(input));
   for (const key of ["custom","recovery"]) for (const row of data[key]) checkKeys(row,key);
   for (const key of ["workouts","history"]) for (const row of data[key]) checkExercises(row,key);
@@ -51,12 +51,13 @@ export function validateTraining(input) {
 export function trainingOnly(state) {
   const data = emptyState();
   for (const key of [...collections,...preferences]) data[key] = state[key];
+  if(state.changes?.length)data.changes=state.changes;
   return validateTraining(data);
 }
 
 export const equal = (a,b) => JSON.stringify(a) === JSON.stringify(b);
 function keyed(rows) {
-  return new Map(rows.map(row => [row.id ?? row.date,row]));
+  return new Map((rows??[]).map(row => [row.id ?? row.date,row]));
 }
 
 // Three-way merge at record granularity. Absence after a shared base means deletion.
@@ -68,7 +69,9 @@ export function reconcile(base,local,remote,choice) {
     conflicts.push({key,local:left,remote:right});
     return choice === "server" ? right : left;
   }
-  for (const key of collections) {
+  for (const key of [...collections,"changes"]) {
+    if(key==="changes"&&!local.changes&&!remote.changes)continue;
+    merged[key]=[];
     const before = keyed(base[key]), left = keyed(local[key]), right = keyed(remote[key]);
     for (const id of new Set([...right.keys(),...left.keys()])) {
       const row = choose(key,before.get(id),left.get(id),right.get(id));

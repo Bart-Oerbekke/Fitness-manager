@@ -152,3 +152,9 @@ One private app, laptop planning/management and unchanged mobile training UI. De
 ## Dev.9
 
 Een ronde kopiëren geldt voor het hele gekoppelde blok. De bestaande acties voor oefeningen en blokken blijven beschikbaar. Tijdens de sessie kan de gebruiker een warming-up toevoegen, een afgeronde werkset als invoer hergebruiken of naar de volgende set springen. De programmakaart biedt toegang tot het gedeelde workouttemplate.
+
+## Dev.10
+
+De coach gebruikt vier weken belasting, recente oefeningen en geregistreerde werksets, herstel, profiel, toekomstige sportmomenten en recente wijzigingen. Een voorstel kan één training of een blok met één vast wekelijks trainingsmoment voor twee tot zes weken bevatten. De gebruiker beoordeelt het voorstel, kiest een dag en bevestigt de data. Per week variëren herhalingsdoelen binnen gevalideerde grenzen. Voor latere aanpassingen zijn de bestaande programmabedieningen beschikbaar.
+
+Uitgangspunten zijn progressieve, individueel haalbare dosering, spreiding rond wedstrijden en subjectief herstel naast belasting. Ontbrekende RPE blijft onbekend. Geen blessurevoorspelling uit een belastingratio. De conservatieve agendaregels zijn productkeuzes. Literatuurbasis omvat [weerstandstraining en dosering](https://doi.org/10.1136/bjsports-2023-106807), [IOC over trainingsbelasting](https://doi.org/10.1136/bjsports-2016-096581) en [subjectieve monitoring](https://doi.org/10.1136/bjsports-2015-094758).

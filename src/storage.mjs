@@ -17,6 +17,7 @@ export function normalizeState(value){
   for(const k of ["favorites","recent"]){if(copy[k]==null)copy[k]=[];if(!Array.isArray(copy[k])||!copy[k].every(x=>typeof x==="string"))throw Error("Onbekende voorkeuren")}
   if(copy.recovery==null)copy.recovery=[];
   if(!Array.isArray(copy.recovery)||!copy.recovery.every(x=>obj(x)&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&["sleep","energy","soreness"].every(k=>Number.isInteger(x[k])&&x[k]>=1&&x[k]<=5)))throw Error("Onbekende herstelstructuur");
+  if(copy.changes!=null && (!Array.isArray(copy.changes)||copy.changes.some(x=>!obj(x))))throw Error("Ongeldige agendawijzigingen");
   if(copy.coachChat!==undefined)copy.coachChat=normalizeCoachChat(copy.coachChat);
   return copy;
 }
@@ -151,6 +152,12 @@ export function parseBackup(raw){
   if(session&&(!Array.isArray(e.logs)||!e.logs.length||e.logs.length>40||!e.logs.every(l=>obj(l)&&bool(l.done)&&str(l.reps)&&str(l.kg)&&optional(l.warmup,bool)&&optional(l.extra,bool)&&optional(l.target,target)&&(!l.done||numeric(l.reps,1,999)&&Number.isInteger(Number(l.reps))&&(e.bodyweight||numeric(l.kg,0,2000))))))fail("sets");
  }
  for(const [key,list] of [["workouts",state.workouts],["programma's",state.programs],["activiteiten",state.events],["historie",state.history],["eigen oefeningen",state.custom]])unique(list,key);
+ if(state.changes!=null){
+  unique(state.changes,"agendawijzigingen");
+  for(const x of state.changes){
+   if(Object.keys(x).sort().join(",")!=="date,from,id,to,type"||!date(x.date)||!date(x.from)||!kind(x.type)||(x.to!==null&&!date(x.to)))fail("agendawijziging");
+  }
+ }
  for(const e of state.custom)if(!str(e.name)||!str(e.muscle)||!str(e.equipment))fail("eigen oefening");
  for(const w of state.workouts){if(!str(w.name)||!optional(w.archived,bool)||!w.exercises.length)fail("workout");unique(w.exercises,"workoutoefeningen");w.exercises.forEach(e=>exercise(e))}
  for(const p of state.programs){if(!str(p.name)||!optional(p.archived,bool)||!optional(p.archivedFrom,date)||!date(p.start)||!int(p.weeks,1,52)||!p.entries.every(e=>obj(e)&&id(e.workoutId)&&Array.isArray(e.days)&&e.days.length&&e.days.every(d=>int(d,0,6))))fail("programma");for(const [wid,weeks] of Object.entries(p.overrides)){if(!id(wid)||!obj(weeks))fail("weekwaarden");for(const [week,exs] of Object.entries(weeks)){if(!/^\d{1,2}$/.test(week)||!obj(exs))fail("weekwaarden");for(const [eid,t] of Object.entries(exs)){if(!id(eid)||!target(t)||Object.keys(t).some(k=>!["reps","kg"].includes(k)))fail("weekwaarden")}}}}
