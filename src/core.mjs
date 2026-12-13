@@ -172,3 +172,60 @@ export function parseFootballCoachReply(raw,state,today){
  if(x.exercises.length&&footballCoachWeek(state,today).days[0].level!=="ready")throw Error("De actuele agenda of herstelstatus staat vandaag geen nieuw krachtvoorstel toe. Vraag opnieuw advies.");
  return {advice:x.advice.trim(),exercises:x.exercises.map(e=>({...e,ea:false}))};
 }
+
+export function duplicateRound(list,index,setIndex){
+ const source=list[index];
+ if(!source || !Number.isInteger(setIndex) || setIndex<0 || setIndex>=source.sets)return false;
+ let first=index,last=index;
+ while(first>0&&list[first-1].supersetNext)first--;
+ while(last<list.length-1&&list[last].supersetNext)last++;
+ const block=list.slice(first,last+1);
+ if(block.some(e=>e.sets!==source.sets||!Number.isInteger(e.sets)||e.sets>=30))return false;
+ for(const exercise of block){
+  if(exercise.setTargets){
+   const targets=exercise.setTargets;
+   while(targets.length<=setIndex)targets.push({});
+   targets.splice(setIndex+1,0,{...targets[setIndex]});
+  }
+  exercise.sets++;
+ }
+ return true;
+}
+
+export function insertSessionSet(exercise,warmup){
+ const logs=exercise.logs;
+ if(warmup){
+  if(logs.filter(s=>s.warmup).length>=10 || logs.some(s=>s.done&&!s.warmup))return false;
+  const firstWork=logs.findIndex(s=>!s.warmup);
+  logs.splice(firstWork<0?logs.length:firstWork,0,{warmup:true,reps:"",kg:"",done:false});
+  return true;
+ }
+ const source=logs.findLast(s=>s.done&&!s.warmup);
+ if(!source||!addExtraSet(exercise))return false;
+ Object.assign(logs.at(-1),{kg:source.kg,reps:source.reps});
+ return true;
+}
+
+// Keep warm-ups ahead of work, then walk a linked block round by round.
+export function nextTrainingSet(list){
+ const seen=new Set();
+ for(const exercise of list){
+  if(exercise.skipped||seen.has(exercise))continue;
+  const members=exercise.pairId?circuitMembers(list,exercise):[exercise];
+  for(const member of members){
+   seen.add(member);
+   const warm=member.logs.findIndex(s=>s.warmup&&!s.done);
+   if(warm>=0)return {index:list.indexOf(member),set:warm};
+  }
+  for(const extra of [false,true]){
+   const rows=members.map(member=>member.logs.filter(s=>!s.warmup&&!!s.extra===extra));
+   for(let round=0;round<Math.max(...rows.map(row=>row.length));round++){
+    for(const [i,row] of rows.entries()){
+     const log=row[round];
+     if(log&&!log.done)return {index:list.indexOf(members[i]),set:members[i].logs.indexOf(log)};
+    }
+   }
+  }
+ }
+ return null;
+}

@@ -148,3 +148,7 @@ One private app, laptop planning/management and unchanged mobile training UI. De
 - Dev.9 richt zich op dupliceren, blokken, warming-up, bediening en conceptbehoud.
 - Dev.10 voegt meerweekse coachvoorstellen toe met expliciete beoordeling en validatie.
 - Dev.11 voegt trends en programma-analyse toe. Daarna volgen de integrale audit en het afzonderlijke releasebesluit.
+
+## Dev.9
+
+Een ronde kopiëren geldt voor het hele gekoppelde blok. De bestaande acties voor oefeningen en blokken blijven beschikbaar. Tijdens de sessie kan de gebruiker een warming-up toevoegen, een afgeronde werkset als invoer hergebruiken of naar de volgende set springen. De programmakaart biedt toegang tot het gedeelde workouttemplate.

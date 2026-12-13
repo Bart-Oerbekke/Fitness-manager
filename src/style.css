@@ -809,3 +809,9 @@ nav.navvisible{background:#fafafa;border-color:#d7d7d9;max-width:540px;margin:au
   .reference-today .reference-training {display:flex;flex-direction:column;justify-content:space-between}
   .reference-today .reference-training h2 {margin-top:16px}
 }
+.training-status .next-work{font-size:13px;min-height:36px;padding:4px 8px}
+.individual-set .quiet{font-size:13px;padding:4px 8px}
+@media(prefers-reduced-motion:no-preference){
+ .set.set-complete{animation:mark-set .22s ease-out}
+ @keyframes mark-set{from{background:#dce9ff}}
+}

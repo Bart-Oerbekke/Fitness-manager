@@ -188,3 +188,7 @@ Desktop-width screens from 1000px: fixed white sidebar, wide canvas, two-column 
 ## Dev.8
 
 Vanaf 1000 px staan de vijf routes links, ook bij bewerken. Vanaf 1300 px past de week op één rij. Planning ondersteunt slepen en een gelijkwaardige datumkiezer. Weekkaarten tonen de voortgang van een programma. Instellingen bevat koppelstatus, export en vergelijking. Een conflict blijft herkenbaar via tekst. Smalle schermen behouden de wit-blauwe navigatie en ‘Jouw dag’.
+
+## Dev.9
+
+Volgende set verplaatst de focus met behoud van de bestaande pagina's en navigatie. Een korte bevestigingsanimatie respecteert verminderde beweging. In de builder werken terugknop en randgebaar met dezelfde conceptcontrole. Opslaan kan met Ctrl/Cmd+S.

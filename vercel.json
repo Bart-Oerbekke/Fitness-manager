@@ -51,6 +51,7 @@
   "git": {
     "deploymentEnabled": {
       "feature/stability-ux-020": false,
+      "feature/training-experience-020": false,
       "feature/desktop-sync-020": false
     }
   }

@@ -216,14 +216,14 @@ try{
  assert.ok(await evaluate("!!document.querySelector('.cal-shell')"));
  console.log('PASS_AGENDA_ROUTES');
  await openSettings();
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.8');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.9');
  await click('[data-action="update-check"]');
  assert.ok(await evaluate("document.querySelector('#update-message').textContent.includes('Geen internet')"));
  await cdp('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
  // Change served files in this disposable CI checkout only; restore in finally.
  originalApp=await readFile('src/app.mjs','utf8');originalSW=await readFile('sw.js','utf8');
- await writeFile('src/app.mjs',originalApp.replace('const APP_VERSION="0.20.0-dev.8"','const APP_VERSION="0.20.0-dev.8-preview.2-test"'));
- await writeFile('sw.js',originalSW.replace('fitness-manager-shell-v41','fitness-manager-shell-v41-ci-update'));
+ await writeFile('src/app.mjs',originalApp.replace('const APP_VERSION="0.20.0-dev.9"','const APP_VERSION="0.20.0-dev.9-preview.2-test"'));
+ await writeFile('sw.js',originalSW.replace('fitness-manager-shell-v42','fitness-manager-shell-v42-ci-update'));
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-check]:not([disabled])')"),'update check ready');
  await click('[data-action="update-check"]');
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-apply]:not([disabled])')"),'new worker waiting');
@@ -371,6 +371,10 @@ try{
  await click('[data-action="workout-edit"]');
  await evaluate("document.querySelector('.builder-advanced').open=true");
  await click('[name="individual0"]');
+ await click('[data-action="copy-round"]');
+ assert.equal(await evaluate("document.querySelector('[name=sets0]').value"),'2');
+ await evaluate("(()=>{const n=document.querySelector('[name=sets0]');n.value='1';n.dispatchEvent(new Event('change',{bubbles:true}))})()");
+ console.log('PASS_ROUND_COPY');
  await evaluate("document.querySelector('[name=streps0_0]').value='12';document.querySelector('[name=strir0_0]').value='2';document.querySelector('[name=instructions0]').value='Rustig uitvoeren'");
  await click('#builder-form button[type=submit]');
  assert.equal(await evaluate("document.querySelector('.set:not(.warmup) [data-field=reps]').placeholder"),'12');
@@ -385,6 +389,9 @@ try{
  await click('#dialog [data-action="training-details"]');
  assert.ok(await evaluate("document.querySelector('#dialog').textContent.includes('RIR 2') && document.querySelector('#dialog').textContent.includes('Rustig uitvoeren')"));
  await click('#dialog [data-action="dialog-close"]');
+ await click('[data-action="next-work"]');
+ assert.equal(await evaluate("document.activeElement.dataset.set"),'0');
+ await evaluate("document.activeElement.blur()");
  console.log('PASS_FOCUSED_TRAINING');
  await click('.set:not(.warmup) [data-action="check"]');
  await click('#dialog[open] button[type=submit]');
@@ -414,7 +421,7 @@ try{
  await click('#nav [data-page="agenda"]');
  assert.ok(await evaluate("document.querySelector('.cal-day-agenda').textContent.includes('Offline test')"));
  await openSettings();
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.8-preview.2-test');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.9-preview.2-test');
  console.log('PASS_APP_UPDATE');
  // Management UI: exercise the archive, resume and history flows before final backup restore.
  await click('#nav [data-page="schemas"]');
@@ -718,7 +725,7 @@ try{
  await click('[data-action="coach-open"]');
  await wait(()=>evaluate("document.querySelector('.coach-conversation')?.textContent.includes('Niet verbonden') && !document.querySelector('[data-action=coach-native-refresh]').disabled"),'private no AI remains usable');
  await openSettings();
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.8');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.9');
  assert.ok(await evaluate("!document.querySelector('#update-message').textContent.includes('Desktopversie')"));
  // Update the disposable served build. One media file deliberately changes,
  // with its new hash, so unchanged images must be copied but that file fetched.
@@ -731,10 +738,10 @@ try{
  const oldHash=createHash('sha256').update(changedAsset.data).digest('hex'),newHash=createHash('sha256').update(changed).digest('hex');
  builtAssets.set(changedPath,{...changedAsset,data:changed});
  const worker=builtAssets.get('/app/sw.js'),appAsset=builtAssets.get('/app/src/app.mjs');
- const updatedWorker=worker.data.toString().replace('fitness-manager-shell-v41','fitness-manager-shell-v41-private-ci-update').replace(oldHash,newHash);
+ const updatedWorker=worker.data.toString().replace('fitness-manager-shell-v42','fitness-manager-shell-v42-private-ci-update').replace(oldHash,newHash);
  assert.ok(updatedWorker.includes(newHash));
  builtAssets.set('/app/sw.js',{...worker,data:Buffer.from(updatedWorker)});
- builtAssets.set('/app/src/app.mjs',{...appAsset,data:Buffer.from(appAsset.data.toString().replace('const APP_VERSION="0.20.0-dev.8"','const APP_VERSION="0.20.0-dev.8-private-test"'))});
+ builtAssets.set('/app/src/app.mjs',{...appAsset,data:Buffer.from(appAsset.data.toString().replace('const APP_VERSION="0.20.0-dev.9"','const APP_VERSION="0.20.0-dev.9-private-test"'))});
  await click('[data-action="update-check"]');
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-apply]:not([disabled])')"),'private worker update with media reuse',45000);
  assert.equal(mediaRequests-firstMediaCount,1,'only changed illustration downloaded');
@@ -743,7 +750,7 @@ try{
  await click('[data-action="update-apply"]');
  await wait(()=>evaluate("!!document.querySelector('.today-shell') && !document.querySelector('#app').inert"),'private update applied');
  await openSettings();
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.8-private-test');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.9-private-test');
  await cdp('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
  await reloadOffline('private PWA offline reload');
  await openSettings();
