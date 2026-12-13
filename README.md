@@ -2,7 +2,7 @@
 
 Persoonlijke trainingsapp voor laptop en iPhone met fitness, voetbal en andere sportactiviteiten in één kalender. De ontwikkelversie staat op featurebranches. Zie [PRODUCT.md](PRODUCT.md#roadmap-0200) voor de roadmap en [CHANGE.md](CHANGE.md) voor de teststatus.
 
-De preview **0.20.0-dev.11.2** op `feature/today-progress-020` vereenvoudigt Vandaag en Progressie. De wijzigingen zijn nog niet geïnstalleerd.
+De preview **0.20.0-dev.11.2** op `feature/today-progress-020` vereenvoudigt Vandaag en Progressie. [Bekijk beide schermen op telefoonformaat](docs/dev-11-2/README.md). De wijzigingen zijn nog niet geïnstalleerd.
 
 De integratiebranch `feature/release-audit-020` bevat 0.20.0-dev.11.1. De privéapp op bart-ai draait sinds 13 december 2026 op de goedgekeurde installatie van commit `299d99b`. De stabiele release 0.20.0 blijft open. [Audit, testdekking en herstel](AUDIT-020.md) beschrijft de grenzen van de ontwikkelversie.
 

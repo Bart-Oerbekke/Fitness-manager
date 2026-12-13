@@ -336,3 +336,5 @@ Zelfreview van de code, interacties en het ontwerp op `feature/today-progress-02
 Tijdens de review bleek dat de spiergroepen een andere week konden tonen dan het overzicht. De drie weekkeuzes delen nu één datum. De overgang naar een eerdere week en terug is opnieuw gecontroleerd. Na een afgeronde activiteit zonder nieuwe planning kon de kaart ten onrechte alleen een lege planning tonen. Die kaart opent nu het resultaat. De browsercontrole voor het ingeklapte coachadvies gebruikt `checkVisibility()` omdat Chromium ook voor verborgen inhoud een rechthoek kan teruggeven.
 
 De browserproeven gebruikten synthetische gegevens en een lokale simulatie van de privéverbinding. Een fysieke iPhone, persoonlijke gegevens en de actieve installatie vallen buiten deze controle. Automatische Vercel-publicatie voor deze branch staat uit. Geen merge of installatie uitgevoerd.
+
+De [schermafbeeldingen op telefoonformaat](docs/dev-11-2/README.md) staan bij de documentatie op de featurebranch. Beide beelden bevatten alleen fictieve gegevens.
