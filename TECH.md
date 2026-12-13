@@ -160,3 +160,9 @@ De reproduceerbare browserproef in `scripts/test-browser.mjs` gebruikt een tijde
 `src/app.mjs` kiest de hoofdactie met de bestaande agenda, trainingsstatus en historie. De weekgrafiek gebruikt alleen uitgevoerde activiteiten uit de historie. Het overzicht, de sportbelasting en de spiergroepen delen de gekozen maandag en begrenzen vooruit bladeren tot de huidige week. De achtweekse trends blijven gerekend vanaf de huidige week.
 
 `progressDetail` maakt alleen de gekozen analyse aan. Het onderwerp is onderdeel van de sleutel voor de scrollpositie. Terug vanuit een oefening herstelt de betreffende analyse. De serviceworker gebruikt `fitness-manager-shell-v46`. Het opslagformaat, de synchronisatie, de coachverbinding en het native prototype blijven gelijk.
+
+## Dev.11.3 — lokale daggrens
+
+De hoofdkaart gebruikt de agenda van de lokale datum. Een verwijzing naar een resultaat op een andere datum telt niet als voltooiing van vandaag. Toekomstige afspraken openen vanuit Binnenkort de bestaande detailweergave. Bij terugkeer naar de app en na lokale middernacht wordt de datum opnieuw gecontroleerd. Een geopend dialoogvenster blijft intact en na sluiten volgt de controle alsnog.
+
+De coachregel is lokale interfacetekst. Alleen een tik opent de bestaande coach. Dit voegt geen AI-aanroep, gegevensuitwisseling of wijziging aan de toestemming toe. De serviceworker gebruikt `fitness-manager-shell-v47`. Het gegevensformaat blijft gelijk.

@@ -30,7 +30,7 @@ try{
  const status=await wait(()=>evaluate("(()=>{const t=document.querySelector('#result')?.textContent;return t&&t!=='RUNNING'?t:null})()"),'IndexedDB browser integration');
  assert.equal(status,'PASS_STORAGE_BROWSER');console.log(status);
  // Use a separate origin database name in the module test. Seed the real legacy key now.
- await evaluate("localStorage.setItem('fm-local-preview-v1',JSON.stringify({version:1,custom:[],workouts:[{id:'update-test-workout',name:'Update test',exercises:[{id:'update-ex',exerciseId:'test-ex',name:'Push Up',sets:1,reps:'8',kg:'',ea:false,bodyweight:true,rest:0,equipment:'Bodyweight'}]}],programs:[],events:[],history:[],active:null,favorites:[],recent:[]}))");
+ await evaluate("localStorage.setItem('fm-local-preview-v1',JSON.stringify({version:1,custom:[],workouts:[{id:'update-test-workout',name:'Update test',exercises:[{id:'update-ex',exerciseId:'test-ex',name:'Push Up',sets:1,reps:'8',kg:'',ea:false,bodyweight:true,rest:0,equipment:'Bodyweight'}]}],programs:[],events:[{id:'later',type:'fitness',date:new Date(new Date().setHours(36,0,0,0)).toLocaleDateString('sv-SE'),workoutId:'update-test-workout',time:'17:00'}],history:[],active:null,favorites:[],recent:[]}))");
  await cdp('Page.navigate',{url:base+'/'});
  await wait(()=>evaluate("!!document.querySelector('.today-shell')"),'app initialized');
  await wait(()=>evaluate("!!navigator.serviceWorker.controller"),'service worker controls app');
@@ -67,7 +67,19 @@ try{
  assert.equal(await evaluate("document.querySelector('.reference-more').open"),false);
  assert.equal(await evaluate("[...document.querySelectorAll('#nav button span')].map(e=>e.textContent).join('|')"),"Vandaag|Planning|Training|Progressie|Coach");
  assert.ok(await evaluate("document.querySelector('.dashboard > [data-action=recovery]').getClientRects().length>0"));
- assert.equal(await evaluate("document.querySelector('.reference-more .coach-tile').checkVisibility()"),false);
+ assert.equal(await evaluate("document.querySelector('.reference-training h2').textContent"),'Vandaag niets gepland');
+ assert.ok(await evaluate("document.querySelector('.reference-training [data-action=agenda-add]').checkVisibility()"));
+ assert.equal(await evaluate("document.querySelectorAll('.today-shell [data-action=today-start-event]').length"),0);
+ assert.equal(await evaluate("document.querySelector('.upcoming-entry').checkVisibility()"),false);
+ assert.ok(await evaluate("document.querySelector('.reference-training .today-coach').checkVisibility()"));
+ assert.equal(await evaluate("document.querySelectorAll('.today-shell [data-action=coach-open]').length"),1);
+ await click('.reference-more summary');
+ assert.ok(await evaluate("document.querySelector('.upcoming-entry').textContent.includes('Morgen')"));
+ await click('.upcoming-entry');
+ assert.equal(await evaluate("document.querySelector('#app').dataset.view"),'preview');
+ await click('.screen-header [data-action=back]');
+ assert.equal(await evaluate("document.querySelector('.reference-training h2').textContent"),'Vandaag niets gepland');
+ console.log('PASS_TODAY_NOT_TOMORROW');
  await click('#nav [data-page="coach"]');
  assert.equal(await evaluate("document.querySelector('#nav [aria-current=page]').dataset.page"),'coach');
  assert.ok(await evaluate("!!document.querySelector('#app [data-page=settings]')"));
@@ -80,9 +92,8 @@ try{
  await click('#nav [data-page="today"]');
  assert.ok(await evaluate("window.todayBefore===document.querySelector('.today-shell')"),'same tab preserves DOM');
  console.log('PASS_IPHONE_TODAY_NAV');
- await click('.reference-more summary');
- assert.ok(await evaluate("document.querySelector('.coach-tile').checkVisibility()&&document.querySelector('.coach-tile').textContent.includes('Personal Trainer')"));
- await click('.reference-more [data-action="coach-open"]');
+ assert.equal(await evaluate("document.querySelector('.reference-more').open"),false);
+ await click('.today-coach');
  await reviewLayout('Personal Trainer','.coach-screen');
  assert.equal(await evaluate("document.querySelectorAll('.coach-day').length"),7);
  assert.equal(await evaluate("document.querySelectorAll('[data-action=coach-draft]').length"),0);
@@ -204,8 +215,8 @@ try{
  await wait(()=>evaluate("document.querySelector('.cal-day-agenda')?.textContent.includes('Offline test') && navigator.onLine===false"),'offline record survived reload');
  console.log('PASS_OFFLINE_APP');
  await click('#nav [data-page="today"]');
- assert.ok(await evaluate("document.querySelector('.today-shell').textContent.includes('Offline test')"));
- assert.equal(await evaluate("document.querySelectorAll('.today-shell [data-action=event-open]').length"),1);
+ assert.ok(await evaluate("document.querySelector('.reference-training').textContent.includes('Offline test')"));
+ assert.equal(await evaluate("document.querySelectorAll('.reference-training [data-action=event-open]').length"),1);
  await click('#nav [data-page="agenda"]');
  // Plan a workout via the original dialog and check its preview/back route.
  await click('.cal-agenda-head [data-action="cal-add"]');
@@ -217,14 +228,14 @@ try{
  assert.ok(await evaluate("!!document.querySelector('.cal-shell')"));
  console.log('PASS_AGENDA_ROUTES');
  await openSettings();
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11.2');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11.3');
  await click('[data-action="update-check"]');
  assert.ok(await evaluate("document.querySelector('#update-message').textContent.includes('Geen internet')"));
  await cdp('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
  // Change served files in this disposable CI checkout only; restore in finally.
  originalApp=await readFile('src/app.mjs','utf8');originalSW=await readFile('sw.js','utf8');
- await writeFile('src/app.mjs',originalApp.replace('const APP_VERSION="0.20.0-dev.11.2"','const APP_VERSION="0.20.0-dev.11.2-preview.2-test"'));
- await writeFile('sw.js',originalSW.replace('fitness-manager-shell-v46','fitness-manager-shell-v46-ci-update'));
+ await writeFile('src/app.mjs',originalApp.replace('const APP_VERSION="0.20.0-dev.11.3"','const APP_VERSION="0.20.0-dev.11.3-preview.2-test"'));
+ await writeFile('sw.js',originalSW.replace('fitness-manager-shell-v47','fitness-manager-shell-v47-ci-update'));
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-check]:not([disabled])')"),'update check ready');
  await click('[data-action="update-check"]');
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-apply]:not([disabled])')"),'new worker waiting');
@@ -454,7 +465,7 @@ try{
  await click('#nav [data-page="agenda"]');
  assert.ok(await evaluate("document.querySelector('.cal-day-agenda').textContent.includes('Offline test')"));
  await openSettings();
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11.2-preview.2-test');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11.3-preview.2-test');
  console.log('PASS_APP_UPDATE');
  // Management UI: exercise the archive, resume and history flows before final backup restore.
  await click('#nav [data-page="schemas"]');
@@ -683,7 +694,8 @@ try{
  const mockRegistration=await cdp('Page.addScriptToEvaluateOnNewDocument',{source:mockScript});
  await cdp('Page.navigate',{url:'http://127.0.0.1:'+testPort+'/'});
  await wait(()=>evaluate("!!document.querySelector('.today-shell') && !document.querySelector('#app').inert"),'mock coach isolated app');
- await click('#nav [data-page="coach"]');
+ await click('.today-coach');
+ assert.equal(await evaluate("window.mockCoachCalls.length"),0);
  await wait(()=>evaluate("document.querySelector('#coach-model')?.value==='test'&&!document.querySelector('[data-action=coach-native-ask]').disabled"),'mock model ready');
  await reviewLayout('Chat coach mobile','.coach-conversation');
  assert.ok(await evaluate("(()=>{const b=document.querySelector('[data-action=coach-native-ask]'),r=b.getBoundingClientRect();return b.getAttribute('aria-label')==='Verstuur bericht'&&r.width>=43.5&&r.height>=43.5&&document.querySelector('.coach-messages').tabIndex===0})()"));
@@ -770,7 +782,7 @@ try{
  await click('#nav [data-page="coach"]');
  await wait(()=>evaluate("document.querySelector('.coach-conversation')?.textContent.includes('Niet verbonden') && !document.querySelector('[data-action=coach-native-refresh]').disabled"),'private no AI remains usable');
  await openSettings();
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11.2');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11.3');
  assert.ok(await evaluate("!document.querySelector('#update-message').textContent.includes('Desktopversie')"));
  assert.equal(syncStore.read(),null);
  await click('#sync-now');
@@ -797,10 +809,10 @@ try{
  const oldHash=createHash('sha256').update(changedAsset.data).digest('hex'),newHash=createHash('sha256').update(changed).digest('hex');
  builtAssets.set(changedPath,{...changedAsset,data:changed});
  const worker=builtAssets.get('/app/sw.js'),appAsset=builtAssets.get('/app/src/app.mjs');
- const updatedWorker=worker.data.toString().replace('fitness-manager-shell-v46','fitness-manager-shell-v46-private-ci-update').replace(oldHash,newHash);
+ const updatedWorker=worker.data.toString().replace('fitness-manager-shell-v47','fitness-manager-shell-v47-private-ci-update').replace(oldHash,newHash);
  assert.ok(updatedWorker.includes(newHash));
  builtAssets.set('/app/sw.js',{...worker,data:Buffer.from(updatedWorker)});
- builtAssets.set('/app/src/app.mjs',{...appAsset,data:Buffer.from(appAsset.data.toString().replace('const APP_VERSION="0.20.0-dev.11.2"','const APP_VERSION="0.20.0-dev.11.2-private-test"'))});
+ builtAssets.set('/app/src/app.mjs',{...appAsset,data:Buffer.from(appAsset.data.toString().replace('const APP_VERSION="0.20.0-dev.11.3"','const APP_VERSION="0.20.0-dev.11.3-private-test"'))});
  await click('[data-action="update-check"]');
  await wait(()=>evaluate("!!document.querySelector('[data-action=update-apply]:not([disabled])')"),'private worker update with media reuse',45000);
  assert.equal(mediaRequests-firstMediaCount,1,'only changed illustration downloaded');
@@ -809,7 +821,7 @@ try{
  await click('[data-action="update-apply"]');
  await wait(()=>evaluate("!!document.querySelector('.today-shell') && !document.querySelector('#app').inert"),'private update applied');
  await openSettings();
- assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11.2-private-test');
+ assert.equal(await evaluate("document.querySelector('#installed-version').textContent"),'0.20.0-dev.11.3-private-test');
  await cdp('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
  await reloadOffline('private PWA offline reload');
  await openSettings();
@@ -829,6 +841,7 @@ try{
  await click('#dialog[open] button[type=submit]');
  await wait(()=>evaluate("!!document.querySelector('.today-shell') && !document.querySelector('#storage-status').textContent.includes('Lokaal opslaan')"),'offline result saved');
  await reloadOffline('private completed workout waiting for connection');
+ assert.ok(await evaluate("document.querySelector('.reference-training [data-action=history-open]').checkVisibility()"));
  assert.equal(syncStore.read().revision,2);
  await cdp('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
  await wait(()=>syncStore.read().revision===3,'automatic reconnect after offline finish');

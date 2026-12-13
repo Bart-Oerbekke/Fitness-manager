@@ -210,3 +210,7 @@ Bij een herstelconflict staan de waarden van beide apparaten in één tabel. Per
 Op Vandaag staat één hoofdactie. De compacte week toont per dag een sportsymbool. De volledige dagbeschrijving is beschikbaar voor schermlezers. De rij voor herstel blijft zichtbaar. Meer vandaag bevat onder meer het coachadvies en de actieve programma’s. Op de laptop staan de training en de week naast elkaar. Nieuw opent de bestaande keuze voor workout of programma.
 
 Progressie gebruikt één blauwe weekgrafiek zonder legenda. Op dagen zonder sporttijd blijft het spoor leeg. Een lege week krijgt één korte melding. Op de telefoon staan de analyseknoppen onder de grafiek, op de laptop ernaast. Elke analyse opent apart. Terug brengt de focus naar de gekozen rij. Historie en de vaste navigatie blijven direct bruikbaar.
+
+## Dev.11.3 — dagkaart
+
+De kaart [toont de situatie van vandaag](docs/dev-11-3/README.md). Op een lege dag staat onder de kop een lichte planningsknop. Een open of voltooide training heeft een blauwe actieknop. Onderaan de kaart staat de coach met een klein stericoon, één korte vraag en een pijl. De hele rij opent de coach. De vraag wisselt tussen een lege dag, een geplande activiteit, een lopende training en een voltooid resultaat. Latere afspraken staan achter de uitklapbare rij. Deze rij vervalt als er geen extra inhoud is.

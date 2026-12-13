@@ -185,11 +185,17 @@ function programOverview(p,events){
  });
  return '<div class="desktop-only plan-weeks" role="group" aria-label="Alle programmaweken">'+buttons.join("")+'</div>';
 }
-function desktopSummary(date,next){
- if(!desktopWidth.matches)return "";
- const upcoming=visibleEvents(db,date).filter(e=>e.date>date&&e.id!==next?.id&&movable(e))
-  .sort((a,b)=>a.date.localeCompare(b.date)||(a.time||"").localeCompare(b.time||""));
- const list=upcoming.slice(0,3).map(e=>b('<span>'+h(workout(e.workoutId)?.name||e.name)+'</span><small>'+h(fmt(e.date))+" "+h(e.time)+'</small>',"event-open","desktop-next",'data-id="'+h(e.id)+'"')).join("");
+function upcomingActivities(date,events){
+ const upcoming=events.filter(e=>e.date>date&&movable(e))
+  .sort((a,b)=>a.date.localeCompare(b.date)||(a.time||"99:99").localeCompare(b.time||"99:99"))
+  .slice(0,desktopWidth.matches?3:1);
+ if(!upcoming.length)return "";
+ const list=upcoming.map(e=>{
+  const day=e.date===dateAdd(date,1)?"Morgen":dateLabel(e.date,{weekday:"short",day:"numeric",month:"short"});
+  const name=workout(e.workoutId)?.name||e.name||types[e.type];
+  return b('<span>'+h(name)+'</span><small>'+h(day+(e.time?" · "+e.time:""))+'</small>',
+   "event-open","upcoming-entry",'data-id="'+h(e.id)+'"');
+ }).join("");
  return '<section class="today-tile"><h3>Binnenkort</h3>'+list+
   b("Planning openen","nav","quiet today-link",'data-page="agenda"')+'</section>';
 }
@@ -243,14 +249,8 @@ function outcomes(){
 function calendarEntry(item){const name=h(item.name),type=h(types[item.type]||"Sport"),meta=[item.time,!item.reference&&item.minutes?item.minutes+" min":"",item.reference?"Uitgevoerd op "+fmt(item.actualDate):item.done?"Voltooid":item.active?"Bezig":""].filter(Boolean).join(" · ");return '<div class="cal-entry '+h(item.type)+'"'+dragAttributes(item)+'><button type="button" class="cal-entry-main" data-action="'+(item.done?"history-open":item.active?"resume":"event-open")+'" data-id="'+h(item.id)+'"><span class="cal-entry-name">'+name+'</span><span class="cal-entry-meta">'+type+(meta?' · '+h(meta):'')+'</span></button>'+(item.done?'<span class="cal-done" aria-label="Voltooid">'+uiIcon("check")+'</span>':item.active?'<span class="cal-done" aria-label="Bezig">'+uiIcon("chevron")+'</span>':b(item.type==="fitness"?"Verplaats":uiIcon("more"),"event-move","cal-more",'data-id="'+h(item.id)+'" aria-label="'+(item.type==="fitness"?"Verplaats ":"Bewerk ")+name+'"')+(page==="agenda"?b("Dupliceren","event-copy","desktop-only quiet plan-copy",'data-id="'+h(item.id)+'" aria-label="Dupliceer '+name+'"'):""))+'</div>'}
 function calendarDay(d,items){const current=d===dateToday(),active=d===selected,weekdayLabel=dateLabel(d,{weekday:"short"});return '<section data-drop-date="'+d+'" class="cal-week-day '+(active?"is-selected":"")+'"><button class="cal-day-number" data-action="cal-select" data-date="'+d+'" aria-label="'+h(dateLabel(d,{weekday:"long",day:"numeric",month:"long"}))+'" aria-pressed="'+active+'" '+(current?'aria-current="date"':'')+'><small>'+h(weekdayLabel)+'</small><span>'+Number(d.slice(-2))+'</span></button><div class="cal-week-items">'+(items.length?items.map(calendarEntry).join(""):'<span class="cal-empty">Geen activiteiten</span>')+'</div>'+b(uiIcon("plus"),"cal-add-day","cal-day-add",'data-date="'+d+'" aria-label="Activiteit toevoegen op '+h(fmt(d))+'"')+'</section>'}
 function monthGrid(){const days=monthCells(selected),month=selected.slice(0,7);return '<div class="cal-grid" aria-label="Maandkalender">'+["Ma","Di","Wo","Do","Vr","Za","Zo"].map(d=>'<div class="cal-weekday">'+d+'</div>').join("")+days.map(d=>{const items=calendarList(d),active=d===selected,current=d===dateToday();return '<button data-drop-date="'+d+'" class="cal-cell '+(d.slice(0,7)!==month?"outside ":"")+(active?"is-selected ":"")+(current?"is-today":"")+'" data-action="cal-select" data-date="'+d+'" aria-pressed="'+active+'" '+(current?'aria-current="date"':'')+' aria-label="'+h(dateLabel(d,{weekday:"long",day:"numeric",month:"long"})+", "+items.length+" activiteiten")+'"><span class="cal-date">'+Number(d.slice(-2))+'</span>'+items.slice(0,2).map(x=>'<span class="cal-pill '+h(x.type)+'"'+dragAttributes(x)+' title="'+h(x.name)+'">'+(x.done?"✓ ":x.active?"› ":"")+h(x.type==="football"?"Training":x.type==="match"?"Wedstrijd":x.name)+'</span>').join("")+(items.length>2?'<span class="cal-overflow">+'+(items.length-2)+'</span>':'')+'</button>'}).join("")+'</div>'}
-function quickStartCard(nextEvent){
-  if(db.active||nextEvent?.type==="fitness"&&eventTemplate(nextEvent)?.exercises.length)return "";
-  const date=dateToday(), completed=new Set(db.history.map(s=>s.eventId));
-  const upcoming=visibleEvents(db,date)
-    .filter(e=>e.type==="fitness"&&e.date>=date&&!completed.has(e.id))
-    .sort((a,b)=>a.date.localeCompare(b.date)||(a.time||"99:99").localeCompare(b.time||"99:99"))
-    .find(e=>eventTemplate(e)?.exercises.length);
-  if(upcoming)return '<section class="today-tile"><h3>'+h(eventTemplate(upcoming).name)+'</h3><small>'+h(fmt(upcoming.date))+'</small>'+b("Training starten","today-start-event","primary full",'data-id="'+h(upcoming.id)+'"')+'</section>';
+function quickStartCard(planned){
+  if(db.active||planned?.type==="fitness"&&eventTemplate(planned)?.exercises.length)return "";
   const available=db.workouts.filter(w=>!w.archived&&w.exercises.length&&!w.samplePages);
   if(!available.length)return "";
   const byId=new Map(available.map(w=>[w.id,w]));
@@ -440,62 +440,78 @@ function todayWeekStrip(date){
   return b('<span class="reference-week-letter">'+["M","D","W","D","V","Z","Z"][i]+'</span><span class="reference-week-dot">'+uiIcon(type||"minus")+'</span>',"today-week-day","reference-week-day"+(day===date?" is-today":""),'data-date="'+h(day)+'" aria-label="'+h(label)+'" '+(day===date?'aria-current="date"':""));
  }).join("")+'</div></section>';
 }
-function todayHero(date,next,completed){
- const tile='<section class="reference-training">';
+function todayMain(planned,completed){
  if(db.active){
   const count=activeSetSummary(db.active);
-  return tile+'<small class="reference-eyebrow">Bezig</small><h2>'+h(db.active.name)+'</h2>'+
+  return '<small class="reference-eyebrow">Bezig</small><h2>'+h(db.active.name)+'</h2>'+
    '<p class="reference-meta">'+count.done+' van '+count.total+' sets voltooid</p>'+
-   b("Training hervatten","resume","primary full")+'</section>';
+   b("Training hervatten","resume","primary full");
  }
- if(completed)return tile+'<small class="reference-eyebrow">Vandaag voltooid</small><h2>'+h(completed.name)+'</h2>'+
+ if(completed)return '<small class="reference-eyebrow">Vandaag voltooid</small><h2>'+h(completed.name)+'</h2>'+
   (completed.minutes?'<div class="reference-meta">'+h(completed.minutes)+' min</div>':"")+
-  b("Resultaat bekijken","history-open","primary full",'data-id="'+h(completed.id)+'"')+'</section>';
- if(!next)return tile+'<h2>Geen training gepland</h2>'+b("Activiteit plannen","agenda-add","primary full")+'</section>';
- const template=next.type==="fitness"?eventTemplate(next):null;
- const when=next.date===date?"Vandaag":next.date===dateAdd(date,1)?"Morgen":dateLabel(next.date,{weekday:"short",day:"numeric",month:"short"});
+  b("Resultaat bekijken","history-open","primary full",'data-id="'+h(completed.id)+'"');
+ if(!planned)return '<h2>Vandaag niets gepland</h2>'+
+  b(uiIcon("plus")+"Activiteit plannen","agenda-add","day-plan");
+ const template=planned.type==="fitness"?eventTemplate(planned):null;
  const meta=[];
- if(next.minutes)meta.push(next.minutes+" min");
+ if(planned.minutes)meta.push(planned.minutes+" min");
  if(template)meta.push(template.exercises.length+(template.exercises.length===1?" oefening":" oefeningen"));
- const start=next.date===date&&template?.exercises.length;
+ const start=template?.exercises.length;
  const action=start?"Start training":template?"Training bekijken":"Activiteit bekijken";
- return tile+'<small class="reference-eyebrow">'+h(when+(next.time?" · "+next.time:""))+'</small>'+
-  '<h2>'+h(template?.name||next.name||types[next.type])+'</h2>'+
+ return '<small class="reference-eyebrow">'+h("Vandaag"+(planned.time?" · "+planned.time:""))+'</small>'+
+  '<h2>'+h(template?.name||planned.name||types[planned.type])+'</h2>'+
   (meta.length?'<div class="reference-meta">'+h(meta.join(" · "))+'</div>':"")+
-  b(action,start?"today-start-event":"event-open","primary full",'data-id="'+h(next.id)+'"')+'</section>';
+  b(action,start?"today-start-event":"event-open","primary full",'data-id="'+h(planned.id)+'"');
 }
-function todayExtras(date,summary,otherItems,next){
- const plan=footballCoachWeek(db,date);
- const football=plan.days[1]?.fixed.some(x=>x.type==="football");
- const advice=football?"Morgen heb je voetbaltraining. Stem je belasting daarop af.":plan.days[0].reason;
+function todayHero(planned,completed){
+ const prompt=db.active?"Hulp bij je training?":completed?"Hoe ging het?":
+  planned?.type==="fitness"?"Klaar voor je training?":planned?"Klaar voor vandaag?":"Wat past er vandaag bij je?";
+ const coach=b(uiIcon("sparkles")+'<strong>Coach</strong><span>'+prompt+'</span>'+uiIcon("chevron"),
+  "coach-open","today-coach");
+ return '<section class="reference-training"><div class="today-main">'+todayMain(planned,completed)+'</div>'+coach+'</section>';
+}
+function todayExtras(date,events,summary,otherItems,planned){
  const activities=otherItems.length?'<section class="today-list"><h3>Ook vandaag</h3>'+
   otherItems.map(x=>'<div class="today-activity '+h(x.type)+'">'+uiIcon(x.type)+calendarEntry(x)+'</div>').join("")+'</section>':"";
  const programs=summary.active.map(p=>'<div class="dashboard-program">'+
   b('<div class="row between"><strong>'+h(p.name)+'</strong><small>Week '+p.week+'/'+p.weeks+'</small></div>'+
    '<div class="progress"><i style="width:'+(p.week/p.weeks*100)+'%"></i></div>',"program-open","link",'data-id="'+h(p.id)+'"')+'</div>').join("");
- return '<div class="today-extras">'+activities+quickStartCard(next)+
-  '<section class="today-tile coach-tile"><h3>Personal Trainer</h3><p>'+h(advice)+'</p>'+
-  b("Bekijk trainingsadvies","coach-open","quiet today-link")+'</section>'+
-  (programs?'<section class="today-tile"><h3>Actieve programma’s</h3>'+programs+'</section>':"")+
-  desktopSummary(date,next)+'</div>';
+ return activities+upcomingActivities(date,events)+quickStartCard(planned)+
+  (programs?'<section class="today-tile"><h3>Actieve programma’s</h3>'+programs+'</section>':"");
+}
+// Refresh the local day after midnight or when a suspended app returns.
+let dayTimer;
+function refreshToday(){
+ clearTimeout(dayTimer);
+ if(!booted||page!=="today"||document.hidden||$("dialog").open)return;
+ if(document.querySelector(".today-shell")?.dataset.date!==dateToday())render();
+ else scheduleTomorrow();
+}
+function scheduleTomorrow(){
+ clearTimeout(dayTimer);
+ const midnight=new Date();
+ midnight.setHours(24,0,0,0);
+ dayTimer=setTimeout(refreshToday,Math.max(1,midnight.getTime()-Date.now()));
 }
 function today(){
- const date=dateToday(),summary=todaySummary(visibleEvents(db,date),db.history,db.programs,date);
- const items=calendarList(date),pending=items.filter(x=>!x.done&&!x.active);
- const next=db.active?null:event((pending[0]||summary.next)?.id);
- const completed=!db.active&&!next?items.findLast(x=>x.done&&!x.reference):null;
- const otherItems=items.filter(x=>!x.active&&x.id!==next?.id&&x.id!==completed?.id);
+ scheduleTomorrow();
+ const date=dateToday(),events=visibleEvents(db,date),summary=todaySummary(events,db.history,db.programs,date);
+ const items=calendarList(date);
+ const planned=db.active?null:event(items.find(x=>!x.done&&!x.active)?.id);
+ const completed=!db.active&&!planned?items.findLast(x=>x.done&&!x.reference):null;
+ const otherItems=items.filter(x=>!x.active&&x.id!==planned?.id&&x.id!==completed?.id);
+ const extras=todayExtras(date,events,summary,otherItems,planned);
  const remaining=otherItems.filter(x=>!x.done).length;
  const moreLabel=remaining?"Nog "+remaining+(remaining===1?" activiteit":" activiteiten")+" vandaag":"Meer vandaag";
  const recovered=db.recovery.some(x=>x.date===date);
  const recovery=b(uiIcon(recovered?"check":"other")+'<span>'+(recovered?"Herstel bewerken":"Herstel invullen")+'</span>'+uiIcon("chevron"),
   "recovery","overview-action");
- return '<section class="today-shell reference-today"><header class="day-header reference-heading"><div><small>'+
+ const more=extras?'<details class="reference-more"><summary class="overview-action">'+uiIcon("more")+
+  '<span>'+moreLabel+'</span>'+uiIcon("chevron")+'</summary><div class="today-extras">'+extras+'</div></details>':"";
+ return '<section class="today-shell reference-today" data-date="'+date+'"><header class="day-header reference-heading"><div><small>'+
   h(dateLabel(date,{weekday:"long",day:"numeric",month:"long"}))+'</small><h1 tabindex="-1">Jouw dag</h1></div>'+
   b(uiIcon("plus")+" Nieuw","schema-add","desktop-only quiet today-new",'aria-label="Nieuwe workout of nieuw programma"')+'</header>'+
-  '<div class="dashboard">'+todayHero(date,next,completed)+todayWeekStrip(date)+recovery+
-  '<details class="reference-more"><summary class="overview-action">'+uiIcon("more")+'<span>'+moreLabel+'</span>'+uiIcon("chevron")+'</summary>'+
-  todayExtras(date,summary,otherItems,next)+'</details></div></section>';
+  '<div class="dashboard">'+todayHero(planned,completed)+todayWeekStrip(date)+recovery+more+'</div></section>';
 }
 function agenda(){week=monday(selected);const month=calendarMode==="month",title=month?dateLabel(selected,{month:"long",year:"numeric"}):dateLabel(week,{day:"numeric",month:"short"})+" – "+dateLabel(dateAdd(week,6),{day:"numeric",month:"short",year:"numeric"}),items=calendarList(selected);
 return '<div class="cal-shell"><header class="agenda-toolbar" aria-label="Agendaperiode">'+periodBar("cal-step",month?title:"Week "+weekNumber(week),month?"":title)+'<div class="agenda-view-row"><div class="cal-switch" role="group" aria-label="Kalenderweergave">'+["month","week"].map(m=>b('<span>'+(m==="month"?"Maand":"Week")+'</span>',"cal-mode",m===calendarMode?"on":"",'data-mode="'+m+'" aria-pressed="'+(m===calendarMode)+'"')).join("")+'</div>'+(selected!==dateToday()?b("Naar vandaag","cal-today","quiet agenda-reset"):"")+'</div></header><div class="cal-legend">'+Object.entries(types).map(([k,v])=>'<span><i class="'+k+'"></i>'+h(k==="football"?"Training":k==="match"?"Wedstrijd":k==="other"?"Overig":v)+'</span>').join("")+'</div>'+(db.active?'<div class="cal-resume">'+b(h(db.active.name)+" · Hervatten ›","resume","link")+'</div>':"")+(month?monthGrid()+'<div class="cal-agenda-head"><div><h2>'+h(dateLabel(selected,{weekday:"long",day:"numeric",month:"long"}))+'</h2></div>'+b(uiIcon("plus"),"cal-add","cal-day-add",'aria-label="Activiteit op geselecteerde dag toevoegen"')+'</div><div class="cal-day-agenda">'+(items.length?items.map(calendarEntry).join(""):'<p class="cal-empty">Geen activiteiten gepland.</p>')+'</div>':'<div class="cal-week-list">'+Array.from({length:7},(_,i)=>{const d=dateAdd(week,i);return calendarDay(d,calendarList(d))}).join("")+'</div>')+calendarStats()+'</div>'}
@@ -823,7 +839,7 @@ function refreshProgressRegion(selector,markup,action,attribute,value){
  if(Math.abs(window.scrollY-y)>1)window.scrollTo(0,y);
 }
 
-const APP_VERSION="0.20.0-dev.11.2";
+const APP_VERSION="0.20.0-dev.11.3";
 let updateRegistration=null,updateMessage="Nog niet gecontroleerd",updateBusy=false,updateApplying=false,updateSeenController=null;
 function updateBlocked(){return syncSaving||restoreBusy||desktopCoachBusy||!booted||!!db.active||!!storageError||!!queue?.status.failure||$("dialog").open||page!=="settings"}
 function updatePanel(){
@@ -1388,3 +1404,6 @@ initStorage();
 initUpdates();
 window.addEventListener("online",()=>checkUpdate());document.addEventListener("visibilitychange",()=>{syncTicker();if(document.visibilityState==="visible")checkUpdate();else void queue?.flush()});
 window.addEventListener("pageshow",syncTicker);
+window.addEventListener("pageshow",refreshToday);
+document.addEventListener("visibilitychange",refreshToday);
+$("dialog").addEventListener("close",refreshToday);

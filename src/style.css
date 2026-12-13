@@ -577,8 +577,6 @@ html:has(#app .screen-header [data-action="back"]){overscroll-behavior-x:none}
 
 
 /* 0.20 development: coach card, no change to global layout or storage. */
-.coach-tile p{margin:0;line-height:1.45;font-size:14px}
-.coach-tile summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--orange)}
 .coach-week{display:grid;gap:8px}
 .coach-day{display:grid;grid-template-columns:68px minmax(0,1fr);gap:8px;padding:8px 0;border-top:1px solid #dedfe2}
 .coach-day strong,.coach-day small{display:block;overflow-wrap:anywhere}
@@ -594,8 +592,6 @@ html:has(#app .screen-header [data-action="back"]){overscroll-behavior-x:none}
 .coach-chat,.coach-plan{display:grid;gap:10px}.coach-chat textarea{min-width:0;width:100%;resize:vertical}
 .coach-external{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;color:var(--orange);text-decoration:none}
 .coach-external svg{width:16px}.coach-advice{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
-.coach-tile .outline{min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px}
-.coach-tile .outline svg{width:17px}
 @media(prefers-reduced-motion:no-preference){dialog#dialog[open]{animation-duration:.20s}.workout-page.page-forward,.workout-page.page-backward{animation-duration:.26s}}
 
 .coach-chat select{width:100%;min-height:44px}.coach-chat .coach-advice{border-left:2px solid var(--orange);padding-left:12px}
@@ -622,7 +618,6 @@ nav.nav-keyboard-hidden{visibility:hidden;pointer-events:none}
 .today-shell .today-active-count{font-variant-numeric:tabular-nums;color:var(--fm-text-secondary)}
 .today-shell .today-tile{gap:9px}
 .today-shell .today-tile .today-link{min-height:44px}
-.today-shell .coach-tile>strong{font-size:17px}
 .today-shell .today-recovery-grid strong{font-variant-numeric:tabular-nums}
 .manage-card,.today-tile,.coach-workout,.card{overflow-wrap:anywhere}
 dialog#dialog{border-radius:20px 20px 0 0}
@@ -674,11 +669,24 @@ nav.navvisible{background:#fafafa;border-color:#d7d7d9;max-width:540px;margin:au
 .reference-today .reference-heading small{font-size:13px;font-weight:400;color:#666;text-transform:uppercase;letter-spacing:0}
 .reference-today .reference-heading h1{font-size:32px;line-height:1.12;letter-spacing:-.7px;font-weight:700;margin:0;color:#111}
 .reference-today .dashboard{gap:0}
-.reference-today .reference-training{display:grid;gap:7px;background:#efeff0;border:0;border-radius:20px;padding:19px 18px;box-shadow:none;margin:0;min-width:0;overflow-wrap:anywhere}
+.reference-today .reference-training{display:grid;background:#efeff0;border:0;border-radius:20px;padding:19px 18px 3px;box-shadow:none;margin:0;min-width:0;overflow-wrap:anywhere}
 .reference-today .reference-eyebrow{font-size:14px;color:#405574;text-transform:none;font-weight:550}
 .reference-today .reference-training h2{font-size:23px;letter-spacing:-.35px;line-height:1.25;color:#111;font-weight:650;margin:0}
 .reference-meta{color:#55585d;font-size:15px;line-height:1.45;margin:0}
 .reference-today .reference-training .primary{border-radius:14px;min-height:48px;font-weight:550;font-size:17px;margin:11px 0 0}
+.today-main{display:grid;gap:7px;min-width:0;padding-bottom:17px}
+.day-plan{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;margin-top:8px;font-size:16px;font-weight:550;color:#214fbe;background:#fff;border:1px solid #dce2ed;border-radius:13px}
+.day-plan .ui-icon{width:18px;height:18px}
+.today-coach{display:grid;grid-template-columns:18px auto minmax(0,1fr) 16px;align-items:center;gap:7px;text-align:left;background:none;border-top:1px solid #dbdfe6;border-radius:0;padding:10px 0;color:#2654bf;min-height:50px}
+.today-coach .ui-icon{width:18px;height:18px}
+.today-coach strong{font-size:14px;font-weight:600}
+.today-coach span{text-wrap:balance;font-size:14px;line-height:1.35;color:#51596a;font-weight:400;margin-left:3px}
+.today-coach .ui-icon:last-child{width:16px;height:16px;color:#637189}
+.today-coach:focus-visible,.day-plan:focus-visible{outline:2px solid #265cde;outline-offset:2px;border-radius:8px}
+@media(hover:hover){.today-coach:hover span,.day-plan:hover{color:#1745bd;text-decoration:underline}}
+.upcoming-entry{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;width:100%;gap:4px 12px;padding:10px 0;min-height:44px;text-align:left;background:none;border-bottom:1px solid #dce1ea;border-radius:0}
+.upcoming-entry span{overflow-wrap:anywhere;min-width:0}
+.upcoming-entry small{white-space:nowrap;color:#51596a}
 .reference-week{display:grid;gap:10px;margin:24px 0 18px}
 .reference-week h2{font-size:18px;letter-spacing:-.3px;font-weight:650;margin:0}
 .reference-week-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
@@ -696,10 +704,9 @@ nav.navvisible{background:#fafafa;border-color:#d7d7d9;max-width:540px;margin:au
 .reference-more>summary::-webkit-details-marker{display:none}
 .reference-more[open] .overview-action>.ui-icon:last-child{transform:rotate(90deg)}
 .today-extras{display:grid;gap:12px;padding:4px 0 12px}
-.today-extras .coach-tile p{margin:0;color:#505760;font-size:15px;line-height:1.45}
 .overview-action:focus-visible,.reference-week-day:focus-visible{outline:2px solid #265cde;outline-offset:-2px;border-radius:8px}
 @media(hover:hover){.overview-action:hover{color:var(--orange);background:#f1f5ff}}
-@media(max-width:360px){#app[data-view="today"]{padding-inline:12px}.reference-today .reference-training h2{font-size:20px}.reference-meta{font-size:14px}.reference-week-dot{width:32px;height:32px}.navvisible button{font-size:11px}}
+@media(max-width:360px){#app[data-view="today"]{padding-inline:12px}.reference-today .reference-training h2{font-size:20px}.reference-meta{font-size:14px}.today-coach{gap:4px}.today-coach span{font-size:13px}.reference-week-dot{width:32px;height:32px}.navvisible button{font-size:11px}}
 
 /* Light surface tokens used by the existing workout and settings UI. */
 :root{--surface:#fff;--surface-1:#f0f0f1;--surface-2:#fff;--stroke:#dedfe2}
@@ -764,9 +771,6 @@ nav.navvisible{background:#fafafa;border-color:#d7d7d9;max-width:540px;margin:au
   .desktop-only {display:block!important}
   .desktop-only.plan-weeks {display:grid!important}
   .progress-dashboard,.program-workouts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
-  .desktop-next {display:flex;align-items:center;justify-content:space-between;width:100%;gap:16px;padding:12px 0;text-align:left;background:none;border-bottom:1px solid #e0e5ee;border-radius:0}
-  .desktop-next span {overflow-wrap:anywhere}
-  .desktop-next small {white-space:nowrap}
   .records-panel {grid-column:1/-1}
   .volume-panel {margin:12px 0 20px}
   .volume-chart {display:grid;grid-template-columns:repeat(8,1fr);align-items:end;gap:12px}
@@ -803,7 +807,7 @@ nav.navvisible{background:#fafafa;border-color:#d7d7d9;max-width:540px;margin:au
   .cal-shell .cal-pill {max-width:100%}
   .cal-shell .cal-more,.cal-shell .plan-copy {margin:0;font-size:12px;text-align:left}
   .cal-shell .cal-week-items .cal-empty {font-size:12px;line-height:1.5;text-align:center;padding:12px 0}
-  .reference-today .reference-training {background:white;border:1px solid #e0e5ee;padding:22px;height:100%;display:flex;flex-direction:column;justify-content:space-between}
+  .reference-today .reference-training {background:white;border:1px solid #e0e5ee;padding:22px 22px 5px;height:100%;display:flex;flex-direction:column;justify-content:space-between}
   .reference-today .reference-training h2 {margin:2px 0;font-size:26px}
 }
 .training-status .next-work{font-size:13px;min-height:36px;padding:4px 8px}

@@ -338,3 +338,15 @@ Tijdens de review bleek dat de spiergroepen een andere week konden tonen dan het
 De browserproeven gebruikten synthetische gegevens en een lokale simulatie van de privéverbinding. Een fysieke iPhone, persoonlijke gegevens en de actieve installatie vallen buiten deze controle. Automatische Vercel-publicatie voor deze branch staat uit. Geen merge of installatie uitgevoerd.
 
 De [schermafbeeldingen op telefoonformaat](docs/dev-11-2/README.md) staan bij de documentatie op de featurebranch. Beide beelden bevatten alleen fictieve gegevens.
+
+## 0.20.0-dev.11.3 — Vandaag en de coach
+
+De hoofdkaart is bedoeld voor vandaag. Ook met een volle planning vanaf morgen moet een lege dag herkenbaar zijn. Een lopende training blijft hervatbaar en een voltooid resultaat blijft bereikbaar. De coach moet direct op de kaart te openen zijn zonder automatisch een bericht te versturen. Risico’s zijn een verkeerde kalenderdatum na middernacht, een dubbel getoonde activiteit of het per ongeluk vervroegd starten van een toekomstige training.
+
+### Zelfreview en bewijs op 13 december 2026
+
+- De hoofdkaart kon de afspraak van morgen tonen op een lege dag of na een afgeronde training. Beide situaties geven nu de toestand van vandaag weer. In de uitklapbare rij opent een toekomstige afspraak eerst de details. Een lopende training blijft hervatbaar.
+- De coach was alleen via Meer vandaag of de navigatie te bereiken. De dagkaart bevat nu één rustige coachregel. In de browser zijn toetsenbordbediening, teruggaan en hervatten gecontroleerd. De gesimuleerde coach ontving geen vraag bij het openen.
+- Een test met een versnelde klok in de tijdzone Europe/Amsterdam bevestigde de overgang naar de volgende dag. Ook het plannen voor vandaag, een volledig lege agenda, een losse sportactiviteit en meerdere afspraken zijn met testgegevens doorlopen.
+- De [schermafbeeldingen](docs/dev-11-3/README.md) tonen de belangrijkste situaties. Op 320 px viel het laatste woord van de coachvraag soms op een eigen regel. De tussenruimte en lettergrootte zijn op smalle schermen aangepast en opnieuw bekeken. Ook 390 px en 1366 px zijn visueel beoordeeld.
+- Lokaal geslaagd zijn de syntaxcontrole, alle 113 tests, de build, de volledige Chromium-proef met 59 geslaagde controles en de controle op onbedoelde witruimte. De proef omvat offline hervatten en synchroniseren en gebruikt een tijdelijke database. Geen fysieke iPhone of persoonlijke gegevens gebruikt. Geen installatie of merge uitgevoerd.

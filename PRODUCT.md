@@ -151,6 +151,7 @@ Op de samengevoegde ontwikkellijn `feature/release-audit-020` staan de vier ontw
 - Dev.10 voegt meerweekse coachvoorstellen toe met expliciete beoordeling en validatie.
 - Dev.11 voegt trends en programma-analyse toe. De integrale audit staat in AUDIT-020.md. Het releasebesluit staat nog open.
 - Dev.11.2 op `feature/today-progress-020` geeft Vandaag en Progressie een rustiger beginscherm. De privéapp blijft op dev.11.1 tot afzonderlijk installatieakkoord.
+- Dev.11.3 beperkt de dagkaart tot vandaag en brengt de coach terug op het beginscherm.
 
 ## Dev.9
 
@@ -166,8 +167,8 @@ Uitgangspunten zijn progressieve, individueel haalbare dosering, spreiding rond 
 
 Vergelijk acht weken sporttijd, trainingsbelasting, inspanning, werksets, volume en herstel. Evaluatie per programma koppelt voltooide sessies via de afspraak aan de planning. Verschillen tussen eerste en laatste trainingsdag per oefenvariant zijn beschrijvend. Ze bewijzen geen causaal effect. Hardlopen is een schatting op basis van de naam van overige activiteiten. Er is geen nieuwe invoer nodig.
 
-## Dev.11.2 — Vandaag en Progressie
+## Dev.11.2 en dev.11.3 — Vandaag en Progressie
 
-Vandaag geeft voorrang aan de lopende training en anders aan de eerstvolgende activiteit. De week en herstelregistratie blijven direct bereikbaar. Bij meerdere afspraken geeft de uitklapbare rij aan hoeveel er nog volgen. Als er geen nieuwe afspraak is, is het resultaat van een vandaag voltooide activiteit direct bereikbaar. Op een lege dag zonder toekomstige planning kan de gebruiker een activiteit plannen.
+Vandaag geeft voorrang aan een lopende training, daarna aan een openstaande activiteit van vandaag en vervolgens aan een resultaat van vandaag. Op een dag zonder activiteit staat er “Vandaag niets gepland”, ook als morgen de volgende training is. Met Activiteit plannen staat de datum op vandaag. De coach is direct bereikbaar. Een tik opent het gesprek zonder een vraag te versturen. De week en herstelregistratie blijven zichtbaar. De uitklapbare rij geeft aan hoeveel extra activiteiten er vandaag volgen. Bij Binnenkort staan de eerstvolgende afspraken na vandaag.
 
 Progressie opent met de geregistreerde sporttijd per dag, het weektotaal en het aantal activiteiten. Historie blijft bovenaan bereikbaar. De gebruiker kiest één analyse per keer. De achtweekse trends, sportbelasting en herstel, spiergroepen, records en eventuele programmaresultaten blijven beschikbaar.
