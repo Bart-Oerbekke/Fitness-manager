@@ -2,7 +2,13 @@
 
 Persoonlijke trainingsapp voor laptop en iPhone met fitness, voetbal en andere sportactiviteiten in één kalender. De ontwikkelversie staat op featurebranches. Zie [PRODUCT.md](PRODUCT.md#roadmap-0200) voor de roadmap en [CHANGE.md](CHANGE.md) voor de teststatus.
 
-De integratiebranch `feature/release-audit-020` bevat 0.20.0-dev.11.1. De privéapp op bart-ai blijft op de goedgekeurde dev.7.1. [Audit, testdekking en herstel](AUDIT-020.md) beschrijft de grenzen van de ontwikkelversie.
+De integratiebranch `feature/release-audit-020` bevat 0.20.0-dev.11.1. De privéapp op bart-ai draait sinds 13 december 2026 op de goedgekeurde installatie van commit `299d99b`. De stabiele release 0.20.0 blijft open. [Audit, testdekking en herstel](AUDIT-020.md) beschrijft de grenzen van de ontwikkelversie.
+
+## Eenmalig koppelen via de privéapp
+
+Open eerst de bestaande iPhone-app met de actuele historie en een actieve Tailscale-verbinding. Rond een eventuele training af. Kies bij **Training → Instellingen** eerst **Back-up exporteren** en bewaar die kopie privé. Gebruik zo nodig **Controleren op updates → Bijwerken**. Sluit andere appvensters en heropen de app als de oude versie zichtbaar blijft. Wis geen websitegegevens.
+
+Kies **Synchronisatie → Apparaat koppelen**. Vergelijk de aantallen en de laatste trainingsdatum. Bevestig alleen als de gegevens kloppen. Wacht tot **Gesynchroniseerd** verschijnt. Koppel daarna de laptop via dezelfde privéapp en controleer ook daar de vergelijking. Een sessie die nog bezig is, chatgesprekken, het sportprofiel, toestemming en inloggegevens blijven lokaal.
 
 ## Start lokaal
 Node 22.13 of nieuwer en Python 3. Open een checkout van deze branch en voer uit:

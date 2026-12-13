@@ -144,7 +144,7 @@ One private app, laptop planning/management and unchanged mobile training UI. De
 
 ## Roadmap 0.20.0
 
-Op de samengevoegde ontwikkellijn `feature/release-audit-020` staan de vier ontwikkelfasen voor beoordeling. De live versie blijft dev.7.1. Zie [audit en resterende controles](AUDIT-020.md). De 0.30.0-proef blijft gescheiden van de PWA.
+Op de samengevoegde ontwikkellijn `feature/release-audit-020` staan de vier ontwikkelfasen voor beoordeling. Op bart-ai is dev.11.1 geïnstalleerd. De apparaatkoppeling en de controle van de persoonlijke gegevens staan nog open. Zie [audit en resterende controles](AUDIT-020.md). De 0.30.0-proef blijft gescheiden van de PWA.
 
 - Dev.8 combineert laptopplanning met mobiel loggen via de persoonlijke server. Koppeling is opt-in per apparaat. Bij een conflict bekijk je beide versies en bevestig je een oplossing. Actieve trainingen blijven lokaal tot afronding. Profiel, gesprekken en toestemming blijven apparaatgebonden om gegevensdeling en AI-toestemming afzonderlijk te houden.
 - Dev.9 richt zich op dupliceren, blokken, warming-up, bediening en conceptbehoud.

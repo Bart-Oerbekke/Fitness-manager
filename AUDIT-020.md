@@ -1,6 +1,6 @@
 # Fitness Manager 0.20.0 — integrale zelfreview
 
-**Beoordeelde versie 0.20.0-dev.11.1** op `feature/release-audit-020`, voortbouwend op dev.11 `21890ca`. De audit vergelijkt met de goedgekeurde dev.7.1 `a0389e2` en de eerste desktopimplementatie `325f96b`. De ontwikkelversie gebruikt synthetische testgegevens. Er is geen stabiele publicatie, productie-installatie, echte migratie of wijziging aan Expo uitgevoerd.
+**Beoordeelde versie 0.20.0-dev.11.1** op `feature/release-audit-020`, voortbouwend op dev.11 `21890ca`. De audit vergelijkt met de goedgekeurde dev.7.1 `a0389e2` en de eerste desktopimplementatie `325f96b`. De ontwikkeltests gebruikten synthetische gegevens. Na deze audit is op 13 december 2026 alleen de installatie van dev.11.1 op de persoonlijke VM goedgekeurd en uitgevoerd. Zie [installatieverslag](CHANGE.md#installatie-van-0200-dev111-op-bart-ai). De persoonlijke gegevens zijn bij deze installatie niet gemigreerd. Expo bleef ongewijzigd.
 
 ## Werking en bewijs
 
@@ -35,6 +35,6 @@
 
 ## Grenzen van de beoordeling
 
-De proxyproef simuleert Tailscale-identiteit op loopback. De daadwerkelijke iPhone-opslag, vrije ruimte, machineconfiguratie, herstel van persoonlijke gegevens en de actieve ChatGPT-sessie zijn bij deze ontwikkeling niet benaderd. De coachproef gebruikt gecontroleerde antwoorden. De meerweekse planner maakt één vast moment per week voor twee tot zes weken. De kwaliteit van vrije modelantwoorden en de actualiteit van externe literatuur vereisen afzonderlijke verificatie. Verzoeken om externe documentatie gaven HTTP 403. De opmerkingen over HealthKit, WHOOP en Strava zijn een verkenning.
+De proxyproef simuleert Tailscale-identiteit op loopback. Bij de latere installatie zijn de VM, vrije ruimte, status van de ChatGPT-sessie en de modellijst gecontroleerd. De iPhone-opslag en het herstel van persoonlijke gegevens vallen buiten deze controle. De coachproef gebruikt gecontroleerde antwoorden. De meerweekse planner maakt één vast moment per week voor twee tot zes weken. De kwaliteit van vrije modelantwoorden en de actualiteit van externe literatuur vereisen afzonderlijke verificatie. Verzoeken om externe documentatie gaven HTTP 403. De opmerkingen over HealthKit, WHOOP en Strava zijn een verkenning.
 
-De definitieve release blijft open. Voor installatie, migratie en een eventuele merge zijn afzonderlijke besluiten nodig. De codecontrole en visuele beoordeling zijn een zelfreview. Zie [CHANGE.md](CHANGE.md) voor de uitgevoerde controles en [README.md](README.md) voor de lokale preview.
+De definitieve release blijft open. De installatie is afgerond. De eerste gegevensoverdracht vraagt bevestiging in de app. Een eventuele merge of stabiele publicatie vraagt afzonderlijk akkoord. De codecontrole en visuele beoordeling zijn een zelfreview. Zie [CHANGE.md](CHANGE.md) voor de uitgevoerde controles en [README.md](README.md) voor de lokale preview.

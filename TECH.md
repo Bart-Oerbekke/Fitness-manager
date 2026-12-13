@@ -2,7 +2,7 @@
 
 ## Huidige architectuur voor 0.20.0
 
-De privé-PWA op bart-ai gebruikt Tailscale Serve en de bestaande ChatGPT-koppeling. De goedgekeurde versie is dev.7.1. De ontwikkelbranch bevat dev.8 tot en met dev.11.1 met optionele synchronisatie tussen IndexedDB en SQLite op dezelfde VM. Zie [gegevensstroom en herstel](#dev8--gegevensstroom-en-herstel) en [audit](AUDIT-020.md). De oude plannen voor een publieke database en Apple-login gelden niet voor deze persoonlijke installatie.
+De privé-PWA op bart-ai gebruikt Tailscale Serve en de bestaande ChatGPT-koppeling. Op 13 december 2026 is dev.11.1 (`299d99b`) na installatieakkoord op dezelfde privé-origin geactiveerd. Dev.7.1 (`a0389e2`) is als herstelversie bewaard. De ontwikkelbranch bevat dev.8 tot en met dev.11.1 met optionele synchronisatie tussen IndexedDB en SQLite op dezelfde VM. Zie [gegevensstroom en herstel](#dev8--gegevensstroom-en-herstel) en [audit](AUDIT-020.md). De oude plannen voor een publieke database en Apple-login gelden niet voor deze persoonlijke installatie.
 
 De onderstaande oorspronkelijke architectuur en de gedateerde tussenstappen beschrijven de ontwikkeling vanaf 24 november. Bij tegenstrijdigheden gelden de nieuwste versieafspraken.
 
