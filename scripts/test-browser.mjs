@@ -481,7 +481,8 @@ try{
  await click('#dialog [data-action="dialog-close"]');
  console.log('PASS_PROGRAM_TIMELINE');
  await click('[data-action="program-entry-menu"]');
- assert.equal(await evaluate("document.querySelectorAll('#dialog .menu-action svg').length"),3);
+ assert.equal(await evaluate("document.querySelectorAll('#dialog .menu-action svg').length"),4);
+ assert.deepEqual(await evaluate("[...document.querySelectorAll('#dialog .menu-action')].map(button=>button.dataset.action)"),['program-edit-template','week-targets','program-days','program-entry-delete']);
  await click('#dialog [data-action="program-days"]');
  assert.equal(await evaluate("document.querySelectorAll('#dialog [name=days]:checked').length"),1);
  await click('#dialog [data-action="dialog-close"]');
